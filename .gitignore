@@ -1,0 +1,7 @@
+*.o
+unit_tests
+demo_app
+bench
+*.ppm
+created_scene.vsc
+modified_scene.vsc
