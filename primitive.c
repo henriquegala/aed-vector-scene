@@ -208,7 +208,7 @@ Primitive* primitive_create_rectangle(int id, Point top_left, double width,
 
   p->geom.rectangle.top_left = top_left;
   p->geom.rectangle.width = width;
-  p->geom.reactangle.height = height;
+  p->geom.rectangle.height = height;
 
   primitive_update_aabb(p);
 
@@ -257,19 +257,41 @@ void primitive_destroy(Primitive* p) {
 // ============================================================================
 
 bool polygon_add_vertex(Primitive* p, Point pt) {
-  /* TODO: Student Implementation
-   */
-  (void)p;
-  (void)pt;
-  return false;
+  if (p == NULL || p->type != PRIM_POLYGON) {return false;}
+
+  if (p->geom.polygon.num_vertices >= p->geom.polygon.capacity) {
+    size_t nova_capacity = 0;
+    if (p->geom.polygon.capacity == 0) {nova_capacity = 4;} 
+
+    else {nova_capacity = 2*p->geom.polygon.capacity;}
+
+    Point* temp = realloc(p->geom.polygon.vertices, nova_capacity * sizeof(Point));
+  
+    if (temp == NULL) {return false;}
+    else {p->geom.polygon.capacity = nova_capacity; p->geom.polygon.vertices = temp;}
+  }
+
+  p->geom.polygon.vertices[p->geom.polygon.num_vertices] = pt;
+  p->geom.polygon.num_vertices++;
+
+  p->is_aabb_dirty = true;
+
+  return true;
 }
 
 bool polygon_remove_vertex(Primitive* p, size_t index) {
-  /* TODO: Student Implementation
-   */
-  (void)p;
-  (void)index;
-  return false;
+  if (p == NULL || p->type != PRIM_POLYGON || index >= p->geom.polygon.num_vertices) {
+    return false;
+  }
+
+  for (size_t i = index; i < p->geom.polygon.num_vertices-1; i++) {
+    p->geom.polygon.vertices[i] = p->geom.polygon.vertices[i+1];
+  }
+
+  p->is_aabb_dirty = true;
+  p->geom.polygon.num_vertices--;
+
+  return true;
 }
 
 // ============================================================================
