@@ -76,7 +76,7 @@ static bool math_segment_contains_point(Point p1, Point p2, double tolerance,
 /**
  * @brief Tests containment of point inside polygon using Ray-Casting.
  */
-static bool math_polygon_contains_point(const Point* vertices,
+static bool math_polygon_contains_point(const Point *vertices,
                                         size_t num_vertices, Point pt) {
   if (num_vertices < 3 || vertices == NULL) {
     return false;
@@ -103,10 +103,10 @@ static bool math_polygon_contains_point(const Point* vertices,
 /**
  * @brief Allocates base Primitive structure and initializes common fields.
  */
-static Primitive* primitive_allocate_common(int id, PrimitiveType type,
+static Primitive *primitive_allocate_common(int id, PrimitiveType type,
                                             Color color, double alpha,
                                             int z_index) {
-  Primitive* p = calloc(1, sizeof(Primitive));
+  Primitive *p = calloc(1, sizeof(Primitive));
   if (p == NULL) {
     return NULL;
   }
@@ -127,23 +127,25 @@ static Primitive* primitive_allocate_common(int id, PrimitiveType type,
 // INSPECTION / GETTER FUNCTIONS (PROVIDED TO STUDENTS)
 // ============================================================================
 
-int primitive_get_id(const Primitive* p) {
-  if (p == NULL) return -1;
+int primitive_get_id(const Primitive *p) {
+  if (p == NULL)
+    return -1;
   return p->id;
 }
 
-PrimitiveType primitive_get_type(const Primitive* p) {
+PrimitiveType primitive_get_type(const Primitive *p) {
   assert(p != NULL && "Primitive pointer is NULL");
 
   return p->type;
 }
 
-int primitive_get_z_index(const Primitive* p) {
-  if (p == NULL) return 0;
+int primitive_get_z_index(const Primitive *p) {
+  if (p == NULL)
+    return 0;
   return p->z_index;
 }
 
-Color primitive_get_color(const Primitive* p) {
+Color primitive_get_color(const Primitive *p) {
   if (p == NULL) {
     Color black = {0, 0, 0};
     return black;
@@ -151,12 +153,13 @@ Color primitive_get_color(const Primitive* p) {
   return p->color;
 }
 
-double primitive_get_alpha(const Primitive* p) {
-  if (p == NULL) return 0.0;
+double primitive_get_alpha(const Primitive *p) {
+  if (p == NULL)
+    return 0.0;
   return p->alpha;
 }
 
-BoundingBox primitive_get_aabb(Primitive* p) {
+BoundingBox primitive_get_aabb(Primitive *p) {
   assert(p != NULL && "Primitive pointer is NULL");
 
   // Force AABB update
@@ -166,8 +169,9 @@ BoundingBox primitive_get_aabb(Primitive* p) {
   return p->aabb;
 }
 
-size_t polygon_get_num_vertices(const Primitive* p) {
-  if (p == NULL || p->type != PRIM_POLYGON) return 0;
+size_t polygon_get_num_vertices(const Primitive *p) {
+  if (p == NULL || p->type != PRIM_POLYGON)
+    return 0;
   return p->geom.polygon.num_vertices;
 }
 
@@ -179,13 +183,13 @@ size_t polygon_get_num_vertices(const Primitive* p) {
  * [PROVIDED AS REFERENCE MODEL]
  * Creates and dynamically allocates a Circle primitive.
  */
-Primitive* primitive_create_circle(int id, Point center, double radius,
+Primitive *primitive_create_circle(int id, Point center, double radius,
                                    Color color, double alpha, int z_index) {
   if (radius <= 0.0 || alpha < 0.0 || alpha > 1.0) {
     return NULL;
   }
 
-  Primitive* p =
+  Primitive *p =
       primitive_allocate_common(id, PRIM_CIRCLE, color, alpha, z_index);
   if (p == NULL) {
     return NULL;
@@ -200,13 +204,17 @@ Primitive* primitive_create_circle(int id, Point center, double radius,
   return p;
 }
 
-Primitive* primitive_create_rectangle(int id, Point top_left, double width,
+Primitive *primitive_create_rectangle(int id, Point top_left, double width,
                                       double height, Color color, double alpha,
                                       int z_index) {
-  if (width <= 0 || height <= 0 || alpha < 0.0 || alpha > 1.0) { return NULL;}
-  Primitive *p = 
-      primitive_allocate_common(id,  PRIM_RECTANGLE, color, alpha, z_index);
-  if (p == NULL) { return NULL;}
+  if (width <= 0 || height <= 0 || alpha < 0.0 || alpha > 1.0) {
+    return NULL;
+  }
+  Primitive *p =
+      primitive_allocate_common(id, PRIM_RECTANGLE, color, alpha, z_index);
+  if (p == NULL) {
+    return NULL;
+  }
 
   p->geom.rectangle.top_left = top_left;
   p->geom.rectangle.width = width;
@@ -217,37 +225,49 @@ Primitive* primitive_create_rectangle(int id, Point top_left, double width,
   return p;
 }
 
-Primitive* primitive_create_segment(int id, Point p1, Point p2, Color color,
+Primitive *primitive_create_segment(int id, Point p1, Point p2, Color color,
                                     double alpha, int z_index) {
-  if (alpha < 0.0 || alpha > 1.0) {return NULL;}
-  Primitive *p = 
+  if (alpha < 0.0 || alpha > 1.0) {
+    return NULL;
+  }
+  Primitive *p =
       primitive_allocate_common(id, PRIM_SEGMENT, color, alpha, z_index);
-  if (p== NULL) {return NULL;}
+  if (p == NULL) {
+    return NULL;
+  }
 
-  p-> geom.segment.p1 = p1;
-  p-> geom.segment.p2 = p2;
+  p->geom.segment.p1 = p1;
+  p->geom.segment.p2 = p2;
 
   primitive_update_aabb(p);
 
   return p;
 }
 
-Primitive* primitive_create_polygon(int id, Color color, double alpha,
+Primitive *primitive_create_polygon(int id, Color color, double alpha,
                                     int z_index) {
-  if (alpha < 0.0 || alpha > 1.0) {return NULL;}
+  if (alpha < 0.0 || alpha > 1.0) {
+    return NULL;
+  }
   Primitive *p =
       primitive_allocate_common(id, PRIM_POLYGON, color, alpha, z_index);
-  if (p== NULL) {return NULL;}
-  
+  if (p == NULL) {
+    return NULL;
+  }
+
   primitive_update_aabb(p);
 
   return p;
 }
 
-void primitive_destroy(Primitive* p) {
-  if (p == NULL) {return;}
+void primitive_destroy(Primitive *p) {
+  if (p == NULL) {
+    return;
+  }
 
-  if (p->type == PRIM_POLYGON) {free(p->geom.polygon.vertices);}
+  if (p->type == PRIM_POLYGON) {
+    free(p->geom.polygon.vertices);
+  }
 
   free(p);
 }
@@ -256,19 +276,30 @@ void primitive_destroy(Primitive* p) {
 // DYNAMIC ARRAY MANIPULATION (POLYGON) (STUDENTS MUST COMPLETE)
 // ============================================================================
 
-bool polygon_add_vertex(Primitive* p, Point pt) {
-  if (p == NULL || p->type != PRIM_POLYGON) {return false;}
+bool polygon_add_vertex(Primitive *p, Point pt) {
+  if (p == NULL || p->type != PRIM_POLYGON) {
+    return false;
+  }
 
   if (p->geom.polygon.num_vertices >= p->geom.polygon.capacity) {
     size_t new_capacity = 0;
-    if (p->geom.polygon.capacity == 0) {new_capacity = 4;} 
+    if (p->geom.polygon.capacity == 0) {
+      new_capacity = 4;
+    }
 
-    else {new_capacity = 2*p->geom.polygon.capacity;}
+    else {
+      new_capacity = 2 * p->geom.polygon.capacity;
+    }
 
-    Point* temp = realloc(p->geom.polygon.vertices, new_capacity * sizeof(Point));
-  
-    if (temp == NULL) {return false;}
-    else {p->geom.polygon.capacity = new_capacity; p->geom.polygon.vertices = temp;}
+    Point *temp =
+        realloc(p->geom.polygon.vertices, new_capacity * sizeof(Point));
+
+    if (temp == NULL) {
+      return false;
+    } else {
+      p->geom.polygon.capacity = new_capacity;
+      p->geom.polygon.vertices = temp;
+    }
   }
 
   p->geom.polygon.vertices[p->geom.polygon.num_vertices] = pt;
@@ -279,13 +310,14 @@ bool polygon_add_vertex(Primitive* p, Point pt) {
   return true;
 }
 
-bool polygon_remove_vertex(Primitive* p, size_t index) {
-  if (p == NULL || p->type != PRIM_POLYGON || index >= p->geom.polygon.num_vertices) {
+bool polygon_remove_vertex(Primitive *p, size_t index) {
+  if (p == NULL || p->type != PRIM_POLYGON ||
+      index >= p->geom.polygon.num_vertices) {
     return false;
   }
 
-  for (size_t i = index; i < p->geom.polygon.num_vertices-1; i++) {
-    p->geom.polygon.vertices[i] = p->geom.polygon.vertices[i+1];
+  for (size_t i = index; i < p->geom.polygon.num_vertices - 1; i++) {
+    p->geom.polygon.vertices[i] = p->geom.polygon.vertices[i + 1];
   }
 
   p->is_aabb_dirty = true;
@@ -298,166 +330,175 @@ bool polygon_remove_vertex(Primitive* p, size_t index) {
 // GEOMETRIC OPERATIONS AND TRANSFORMATIONS (STUDENTS MUST COMPLETE)
 // ============================================================================
 
-void primitive_update_aabb(Primitive* p) {
+void primitive_update_aabb(Primitive *p) {
   if (p == NULL || !p->is_aabb_dirty) {
     return;
   }
 
   switch (p->type) {
-    case PRIM_CIRCLE:
-      p->aabb.min.x = p->geom.circle.center.x - p->geom.circle.radius;
-      p->aabb.min.y = p->geom.circle.center.y - p->geom.circle.radius;
-      p->aabb.max.x = p->geom.circle.center.x + p->geom.circle.radius;
-      p->aabb.max.y = p->geom.circle.center.y + p->geom.circle.radius;
+  case PRIM_CIRCLE:
+    p->aabb.min.x = p->geom.circle.center.x - p->geom.circle.radius;
+    p->aabb.min.y = p->geom.circle.center.y - p->geom.circle.radius;
+    p->aabb.max.x = p->geom.circle.center.x + p->geom.circle.radius;
+    p->aabb.max.y = p->geom.circle.center.y + p->geom.circle.radius;
+    break;
+
+  case PRIM_RECTANGLE:
+    p->aabb.min.x = p->geom.rectangle.top_left.x;
+    p->aabb.min.y = p->geom.rectangle.top_left.y;
+    p->aabb.max.x = p->geom.rectangle.top_left.x + p->geom.rectangle.width;
+    p->aabb.max.y = p->geom.rectangle.top_left.y + p->geom.rectangle.height;
+    break;
+
+  case PRIM_SEGMENT:
+    p->aabb.min.x =
+        fmin(p->geom.segment.p1.x, p->geom.segment.p2.x) - SEGMENT_TOLERANCE;
+    p->aabb.min.y =
+        fmin(p->geom.segment.p1.y, p->geom.segment.p2.y) - SEGMENT_TOLERANCE;
+    p->aabb.max.x =
+        fmax(p->geom.segment.p1.x, p->geom.segment.p2.x) + SEGMENT_TOLERANCE;
+    p->aabb.max.y =
+        fmax(p->geom.segment.p1.y, p->geom.segment.p2.y) + SEGMENT_TOLERANCE;
+    break;
+
+  case PRIM_POLYGON:
+    if (p->geom.polygon.num_vertices == 0) {
       break;
+    }
 
-    case PRIM_RECTANGLE:
-      p->aabb.min.x = p->geom.rectangle.top_left.x;
-      p->aabb.min.y = p->geom.rectangle.top_left.y;
-      p->aabb.max.x = p->geom.rectangle.top_left.x + p->geom.rectangle.width;
-      p->aabb.max.y = p->geom.rectangle.top_left.y + p->geom.rectangle.height;
-      break;
+    p->aabb.min.x = p->geom.polygon.vertices[0].x;
+    p->aabb.min.y = p->geom.polygon.vertices[0].y;
+    p->aabb.max.x = p->geom.polygon.vertices[0].x;
+    p->aabb.max.y = p->geom.polygon.vertices[0].y;
 
-    case PRIM_SEGMENT:
-      p->aabb.min.x = fmin(p->geom.segment.p1.x, p->geom.segment.p2.x) - SEGMENT_TOLERANCE;
-      p->aabb.min.y = fmin(p->geom.segment.p1.y, p->geom.segment.p2.y) - SEGMENT_TOLERANCE;
-      p->aabb.max.x = fmax(p->geom.segment.p1.x, p->geom.segment.p2.x) + SEGMENT_TOLERANCE;
-      p->aabb.max.y = fmax(p->geom.segment.p1.y, p->geom.segment.p2.y) + SEGMENT_TOLERANCE;
-      break;
+    for (size_t i = 1; i < p->geom.polygon.num_vertices; i++) {
+      p->aabb.min.x = fmin(p->aabb.min.x, p->geom.polygon.vertices[i].x);
+      p->aabb.min.y = fmin(p->aabb.min.y, p->geom.polygon.vertices[i].y);
+      p->aabb.max.x = fmax(p->aabb.max.x, p->geom.polygon.vertices[i].x);
+      p->aabb.max.y = fmax(p->aabb.max.y, p->geom.polygon.vertices[i].y);
+    }
 
-    case PRIM_POLYGON:
-      if (p->geom.polygon.num_vertices == 0) {break;}
-
-      p->aabb.min.x = p->geom.polygon.vertices[0].x;
-      p->aabb.min.y = p->geom.polygon.vertices[0].y;
-      p->aabb.max.x = p->geom.polygon.vertices[0].x;
-      p->aabb.max.y = p->geom.polygon.vertices[0].y;
-
-      for (size_t i = 1; i < p->geom.polygon.num_vertices; i++) {
-        p->aabb.min.x = fmin(p->aabb.min.x, p->geom.polygon.vertices[i].x);
-        p->aabb.min.y = fmin(p->aabb.min.y, p->geom.polygon.vertices[i].y);
-        p->aabb.max.x = fmax(p->aabb.max.x, p->geom.polygon.vertices[i].x);
-        p->aabb.max.y = fmax(p->aabb.max.y, p->geom.polygon.vertices[i].y);
-      }
-      
-      break;
+    break;
   }
 
   p->is_aabb_dirty = false;
 }
 
-void primitive_translate(Primitive* p, double dx, double dy) {
+void primitive_translate(Primitive *p, double dx, double dy) {
   if (p == NULL) {
     return;
   }
 
   switch (p->type) {
-    case PRIM_CIRCLE:
-      p->geom.circle.center.x += dx;
-      p->geom.circle.center.y += dy;
+  case PRIM_CIRCLE:
+    p->geom.circle.center.x += dx;
+    p->geom.circle.center.y += dy;
+    break;
+
+  case PRIM_RECTANGLE:
+    p->geom.rectangle.top_left.x += dx;
+    p->geom.rectangle.top_left.y += dy;
+    break;
+
+  case PRIM_SEGMENT:
+    p->geom.segment.p1.x += dx;
+    p->geom.segment.p2.x += dx;
+    p->geom.segment.p1.y += dy;
+    p->geom.segment.p2.y += dy;
+
+    break;
+
+  case PRIM_POLYGON:
+    if (p->geom.polygon.num_vertices == 0) {
       break;
+    }
 
-    case PRIM_RECTANGLE:
-      p->geom.rectangle.top_left.x += dx;
-      p->geom.rectangle.top_left.y +=dy;
-      break;
+    for (size_t i = 0; i < p->geom.polygon.num_vertices; i++) {
+      p->geom.polygon.vertices[i].x += dx;
+      p->geom.polygon.vertices[i].y += dy;
+    }
 
-    case PRIM_SEGMENT:
-      p->geom.segment.p1.x += dx;
-      p->geom.segment.p2.x += dx;
-      p->geom.segment.p1.y += dy;
-      p->geom.segment.p2.y += dy;
-
-      break;
-
-    case PRIM_POLYGON:
-      if (p->geom.polygon.num_vertices == 0) {break;}
-
-      for (size_t i = 0; i < p->geom.polygon.num_vertices; i++) {
-        p->geom.polygon.vertices[i].x += dx;
-        p->geom.polygon.vertices[i].y += dy;
-      }
-      
-      break;
+    break;
   }
 
   p->is_aabb_dirty = true;
 }
 
-void primitive_scale(Primitive* p, double factor) {
+void primitive_scale(Primitive *p, double factor) {
   if (p == NULL || factor <= 0.0) {
     return;
   }
 
   switch (p->type) {
-    case PRIM_CIRCLE:
-      p->geom.circle.radius *= factor;
-      break;
+  case PRIM_CIRCLE:
+    p->geom.circle.radius *= factor;
+    break;
 
-    case PRIM_RECTANGLE:
-      p->geom.rectangle.width *= factor;
-      p->geom.rectangle.height *= factor;
-      break;
+  case PRIM_RECTANGLE:
+    p->geom.rectangle.width *= factor;
+    p->geom.rectangle.height *= factor;
+    break;
 
-    case PRIM_SEGMENT: 
-    {
-      double mx = (p->geom.segment.p1.x + p->geom.segment.p2.x) / 2;
-      double my = (p->geom.segment.p1.y + p->geom.segment.p2.y) / 2;
+  case PRIM_SEGMENT: {
+    double mx = (p->geom.segment.p1.x + p->geom.segment.p2.x) / 2;
+    double my = (p->geom.segment.p1.y + p->geom.segment.p2.y) / 2;
 
-      p->geom.segment.p1.x = mx + (p->geom.segment.p1.x - mx) * factor;
-      p->geom.segment.p2.x = mx + (p->geom.segment.p2.x - mx) * factor;
-      p->geom.segment.p1.y = my + (p->geom.segment.p1.y - my) * factor;
-      p->geom.segment.p2.y = my + (p->geom.segment.p2.y - my) * factor;
+    p->geom.segment.p1.x = mx + (p->geom.segment.p1.x - mx) * factor;
+    p->geom.segment.p2.x = mx + (p->geom.segment.p2.x - mx) * factor;
+    p->geom.segment.p1.y = my + (p->geom.segment.p1.y - my) * factor;
+    p->geom.segment.p2.y = my + (p->geom.segment.p2.y - my) * factor;
 
-      break;
-    }
+    break;
+  }
 
-    case PRIM_POLYGON: {
-      if (p->geom.polygon.num_vertices == 0) {break;}
-      if (p->is_aabb_dirty) {primitive_update_aabb(p);}
-
-      double cx = (p->aabb.min.x+p->aabb.max.x)/2.0;
-      double cy = (p->aabb.min.y+p->aabb.max.y)/2.0;
-
-      for (size_t i = 0; i < p->geom.polygon.num_vertices; i++) {
-        p->geom.polygon.vertices[i].x = cx + (p->geom.polygon.vertices[i].x - cx) * factor;
-        p->geom.polygon.vertices[i].y = cy + (p->geom.polygon.vertices[i].y - cy) * factor;
-      }
-      
+  case PRIM_POLYGON: {
+    if (p->geom.polygon.num_vertices == 0) {
       break;
     }
+    if (p->is_aabb_dirty) {
+      primitive_update_aabb(p);
+    }
+
+    double cx = (p->aabb.min.x + p->aabb.max.x) / 2.0;
+    double cy = (p->aabb.min.y + p->aabb.max.y) / 2.0;
+
+    for (size_t i = 0; i < p->geom.polygon.num_vertices; i++) {
+      p->geom.polygon.vertices[i].x =
+          cx + (p->geom.polygon.vertices[i].x - cx) * factor;
+      p->geom.polygon.vertices[i].y =
+          cy + (p->geom.polygon.vertices[i].y - cy) * factor;
+    }
+
+    break;
+  }
   }
 
   p->is_aabb_dirty = true;
 }
 
-bool primitive_contains_point(const Primitive* p, Point pt) {
+bool primitive_contains_point(const Primitive *p, Point pt) {
   if (p == NULL) {
     return false;
   }
 
   // Narrow-phase exact geometric test dispatch
   switch (p->type) {
-    case PRIM_CIRCLE:
-      return math_circle_contains_point(p->geom.circle.center,
-                                        p->geom.circle.radius, pt);
+  case PRIM_CIRCLE:
+    return math_circle_contains_point(p->geom.circle.center,
+                                      p->geom.circle.radius, pt);
 
-    case PRIM_RECTANGLE:
-      return math_rect_contains_point(p->geom.rectangle.top_left, 
-                                      p->geom.rectangle.width,
-                                      p->geom.rectangle.height,
-                                      pt);
+  case PRIM_RECTANGLE:
+    return math_rect_contains_point(p->geom.rectangle.top_left,
+                                    p->geom.rectangle.width,
+                                    p->geom.rectangle.height, pt);
 
-    case PRIM_SEGMENT:
-      return math_segment_contains_point(p->geom.segment.p1,
-                                            p->geom.segment.p2,
-                                            SEGMENT_TOLERANCE, 
-                                            pt);
+  case PRIM_SEGMENT:
+    return math_segment_contains_point(p->geom.segment.p1, p->geom.segment.p2,
+                                       SEGMENT_TOLERANCE, pt);
 
-    case PRIM_POLYGON:
-      return math_polygon_contains_point(p->geom.polygon.vertices,
-                                          p->geom.polygon.num_vertices,
-                                          pt);
+  case PRIM_POLYGON:
+    return math_polygon_contains_point(p->geom.polygon.vertices,
+                                       p->geom.polygon.num_vertices, pt);
   }
 
   return false;
