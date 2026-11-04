@@ -22,6 +22,8 @@
 
 #include "primitive_internal.h"
 
+#define SEGMENT_TOLERANCE 2.0
+
 // ============================================================================
 // HELPER GEOMETRIC MATH FUNCTIONS (PROVIDED)
 // ============================================================================
@@ -312,19 +314,34 @@ void primitive_update_aabb(Primitive* p) {
       break;
 
     case PRIM_RECTANGLE:
-      /* TODO: Compute AABB for Rectangle
-       */
+      p->aabb.min.x = p->geom.rectangle.top_left.x;
+      p->aabb.min.y = p->geom.rectangle.top_left.y;
+      p->aabb.max.x = p->geom.rectangle.top_left.x + p->geom.rectangle.width;
+      p->aabb.max.y = p->geom.rectangle.top_left.y + p->geom.rectangle.height;
       break;
 
     case PRIM_SEGMENT:
-      /* TODO: Compute AABB for Segment
-       */
+      p->aabb.min.x = fmin(p->geom.segment.p1.x, p->geom.segment.p2.x) - SEGMENT_TOLERANCE;
+      p->aabb.min.y = fmin(p->geom.segment.p1.y, p->geom.segment.p2.y) - SEGMENT_TOLERANCE;
+      p->aabb.max.x = fmax(p->geom.segment.p1.x, p->geom.segment.p2.x) + SEGMENT_TOLERANCE;
+      p->aabb.max.y = fmax(p->geom.segment.p1.y, p->geom.segment.p2.y) + SEGMENT_TOLERANCE;
       break;
 
     case PRIM_POLYGON:
-      /* TODO: Compute AABB for Polygon
-       * Iterate vertices array to find min/max coordinates
-       */
+      if (p->geom.polygon.num_vertices == 0) {break;}
+
+      p->aabb.min.x = p->geom.polygon.vertices[0].x;
+      p->aabb.min.y = p->geom.polygon.vertices[0].y;
+      p->aabb.max.x = p->geom.polygon.vertices[0].x;
+      p->aabb.max.y = p->geom.polygon.vertices[0].y;
+
+      for (size_t i = 1; i < p->geom.polygon.num_vertices; i++) {
+        p->aabb.min.x = fmin(p->aabb.min.x, p->geom.polygon.vertices[i].x);
+        p->aabb.min.y = fmin(p->aabb.min.y, p->geom.polygon.vertices[i].y);
+        p->aabb.max.x = fmax(p->aabb.max.x, p->geom.polygon.vertices[i].x);
+        p->aabb.max.y = fmax(p->aabb.max.y, p->geom.polygon.vertices[i].y);
+      }
+      
       break;
   }
 
