@@ -4,6 +4,26 @@
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
+ *
+ * @details
+ *
+ * 1. Tagged Union (Discriminated Union):
+ *    All primitive shapes share the same memory layout via a union, as a single
+ *    instance cannot simultaneously represent multiple geometry types. An
+ * explicit `type` tag (enum) discriminates which union member is active at
+ * runtime.
+ *
+ * 2. Dynamic Memory Allocation (Polygon-only):
+ *    Since polygons support a variable number of vertices, they are the only
+ *    shape requiring heap allocation for vertex data. Consequently,
+ * `primitive_destroy` only executes explicit heap deallocation for polygon
+ * types.
+ *
+ * 3. Lazy Evaluation (AABB Caching):
+ *    Modifying a primitive invalidates its cached bounding box by setting
+ *    `is_aabb_dirty = true`. Computation of the exact AABB is deferred until
+ *    an explicit read operation occurs, avoiding redundant spatial calculations
+ *    during frequent shape mutations.
  */
 
 /**
@@ -21,6 +41,22 @@
 #include <stdlib.h>
 
 #include "primitive_internal.h"
+
+/**
+ *  @details
+ *
+ * SEGMENT_TOLERANCE (2.0):
+ * Expands zero-thickness mathematical line segments into a 4px total thickness
+ * hit-box (+/- 2.0px offset) to ensure comfortable pixel selection.
+ *
+ * MUST remain identical in both spatial query functions:
+ * 1. Broad-phase (AABB bounding box calculation)
+ * 2. Narrow-phase (exact point-in-segment / distance test)
+ *
+ * Keeping this value synchronized prevents boundary mismatches between stages,
+ * avoiding false negatives where the broad-phase discards clicks before the
+ * exact test runs.
+ */
 
 #define SEGMENT_TOLERANCE 2.0
 
@@ -204,6 +240,11 @@ Primitive *primitive_create_circle(int id, Point center, double radius,
   return p;
 }
 
+/**
+ * @brief reates a Rectangle primitive, validating that dimensions are strictly
+ * positive (width/height > 0) and alpha is normalized [0.0, 1.0]. Returns NULL
+ * on invalid parameters or allocation failure.
+ */
 Primitive *primitive_create_rectangle(int id, Point top_left, double width,
                                       double height, Color color, double alpha,
                                       int z_index) {
@@ -225,6 +266,10 @@ Primitive *primitive_create_rectangle(int id, Point top_left, double width,
   return p;
 }
 
+/**
+ * @brief Creates a Segment primitive, validating that alpha is within
+ * [0.0, 1.0]. Initializes line endpoints and computes its initial AABB.
+ */
 Primitive *primitive_create_segment(int id, Point p1, Point p2, Color color,
                                     double alpha, int z_index) {
   if (alpha < 0.0 || alpha > 1.0) {
@@ -244,6 +289,11 @@ Primitive *primitive_create_segment(int id, Point p1, Point p2, Color color,
   return p;
 }
 
+/**
+ * @brief Creates an empty Polygon primitive initialized with 0 vertices and
+ * zero capacity. Vertex storage is deferred until vertices are dynamically
+ * added via polygon_add_vertex.
+ */
 Primitive *primitive_create_polygon(int id, Color color, double alpha,
                                     int z_index) {
   if (alpha < 0.0 || alpha > 1.0) {
@@ -260,6 +310,11 @@ Primitive *primitive_create_polygon(int id, Color color, double alpha,
   return p;
 }
 
+/**
+ * @brief Safely frees a primitive instance. Handles NULL inputs gracefully and
+ * only releases dynamic heap memory for Polygon vertex arrays, as all other
+ * primitives store data inline.
+ */
 void primitive_destroy(Primitive *p) {
   if (p == NULL) {
     return;
@@ -276,6 +331,11 @@ void primitive_destroy(Primitive *p) {
 // DYNAMIC ARRAY MANIPULATION (POLYGON) (STUDENTS MUST COMPLETE)
 // ============================================================================
 
+/**
+ * @brief Adds a vertex to a polygon, dynamically reallocating its vertex array
+ * using a growth factor of 2 (starting at initial capacity 4) when full. Sets
+ * is_aabb_dirty to true.
+ */
 bool polygon_add_vertex(Primitive *p, Point pt) {
   if (p == NULL || p->type != PRIM_POLYGON) {
     return false;
@@ -310,6 +370,10 @@ bool polygon_add_vertex(Primitive *p, Point pt) {
   return true;
 }
 
+/**
+ * @brief Removes a vertex at the specified index by shifting subsequent
+ * elements left. Decrements vertex count and sets is_aabb_dirty to true.
+ */
 bool polygon_remove_vertex(Primitive *p, size_t index) {
   if (p == NULL || p->type != PRIM_POLYGON ||
       index >= p->geom.polygon.num_vertices) {
@@ -330,6 +394,11 @@ bool polygon_remove_vertex(Primitive *p, size_t index) {
 // GEOMETRIC OPERATIONS AND TRANSFORMATIONS (STUDENTS MUST COMPLETE)
 // ============================================================================
 
+/**
+ * @brief Recomputes the Axis-Aligned Bounding Box (AABB) if the primitive is
+ * marked dirty. Expands segment AABBs by SEGMENT_TOLERANCE and resets
+ * is_aabb_dirty to false.
+ */
 void primitive_update_aabb(Primitive *p) {
   if (p == NULL || !p->is_aabb_dirty) {
     return;
@@ -384,6 +453,10 @@ void primitive_update_aabb(Primitive *p) {
   p->is_aabb_dirty = false;
 }
 
+/**
+ * @brief Translates a primitive by displacement offsets (dx, dy) across all
+ * control points. Invalidates the cached AABB by setting is_aabb_dirty to true.
+ */
 void primitive_translate(Primitive *p, double dx, double dy) {
   if (p == NULL) {
     return;
@@ -409,10 +482,6 @@ void primitive_translate(Primitive *p, double dx, double dy) {
     break;
 
   case PRIM_POLYGON:
-    if (p->geom.polygon.num_vertices == 0) {
-      break;
-    }
-
     for (size_t i = 0; i < p->geom.polygon.num_vertices; i++) {
       p->geom.polygon.vertices[i].x += dx;
       p->geom.polygon.vertices[i].y += dy;
@@ -424,6 +493,10 @@ void primitive_translate(Primitive *p, double dx, double dy) {
   p->is_aabb_dirty = true;
 }
 
+/**
+ * @brief Scales a primitive by a positive factor around its center (or segment
+ * midpoint/polygon AABB centroid). Validates factor > 0 and marks AABB dirty.
+ */
 void primitive_scale(Primitive *p, double factor) {
   if (p == NULL || factor <= 0.0) {
     return;
@@ -476,6 +549,10 @@ void primitive_scale(Primitive *p, double factor) {
   p->is_aabb_dirty = true;
 }
 
+/**
+ * @brief Performs narrow-phase point containment testing using
+ * geometry-specific math functions. Returns false if input pointer is NULL.
+ */
 bool primitive_contains_point(const Primitive *p, Point pt) {
   if (p == NULL) {
     return false;
