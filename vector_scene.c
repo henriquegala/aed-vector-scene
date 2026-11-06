@@ -136,8 +136,19 @@ VectorScene* vector_scene_create(int width, int height, Color bg_color) {
    * 1. Allocate the VectorScene data structure.
    * 2. Set capacity = INITIAL_SCENE_CAPACITY.
    */
-  (void)bg_color;
-  return NULL;
+
+   VectorScene* scene = malloc(sizeof(struct _VectorScene));
+   scene->capacity = INITIAL_SCENE_CAPACITY;
+   scene->width = width;
+   scene->height = height;
+   scene->bg_color = bg_color;
+   scene->count = 0;
+   scene->next_auto_id = 0;
+
+   scene->primitives = malloc(INITIAL_SCENE_CAPACITY * sizeof(Primitive*));
+
+
+  return scene;
 }
 
 void vector_scene_destroy(VectorScene* scene) {
@@ -149,6 +160,17 @@ void vector_scene_destroy(VectorScene* scene) {
    * 1. Destroy each scene primitive.
    * 2. Free all allocated memory.
    */
+
+  while(scene->count > 0){
+    scene->count--;
+    primitive_destroy(scene->primitives[scene->count]);
+  }
+
+  free(scene->primitives);
+  free(scene);
+
+  }
+
 }
 
 // ============================================================================
