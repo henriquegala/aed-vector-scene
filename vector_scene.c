@@ -218,9 +218,20 @@ bool vector_scene_remove_primitive(VectorScene* scene, int id) {
   /* TODO: Student Implementation
    * 1. Do not forget to shif left remaining primitives, if needed.
    */
-  return false;
-}
 
+   for(size_t i = 0; i < scene->count; i++){
+      if(primitive_get_id(scene->primitives[i]) == id){
+        scene->count--;
+        primitive_destroy(scene->primitives[i]);
+
+        for(size_t j = i; j < scene->count; j++){
+          scene->primitives[j] = scene->primitives[j+1];
+        }
+        return true;
+      }
+    }
+  return false;
+   }
 // ============================================================================
 // MANIPULATION AND TRANSFORMATIONS (STUDENTS MUST COMPLETE)
 // ============================================================================
