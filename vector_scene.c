@@ -171,7 +171,6 @@ void vector_scene_destroy(VectorScene* scene) {
 
   }
 
-}
 
 // ============================================================================
 // COLLECTION MANAGEMENT (STUDENTS MUST COMPLETE)
@@ -202,7 +201,7 @@ int vector_scene_add_primitive(VectorScene* scene, Primitive* p) {
     p->id = scene->next_auto_id++;
   }
 
-  primtive_update_aabb(p);
+  primitive_update_aabb(p);
 
     scene->primitives[scene->count] = p;
     scene->count++;
