@@ -192,8 +192,24 @@ int vector_scene_add_primitive(VectorScene* scene, Primitive* p) {
    * NOTE: Scene TAKES OWNERSHIP of pointer p (it no longer belongs to the
    * client).
    */
-  return -1;
+
+  if(scene->count == scene->capacity){
+    scene->capacity = scene->capacity*2;
+    scene->primitives = realloc(scene->primitives, scene->capacity * sizeof(Primitive*));
+  }
+
+  if(p->id < 0){
+    p->id = scene->next_auto_id++;
+  }
+
+  primtive_update_aabb(p);
+
+    scene->primitives[scene->count] = p;
+    scene->count++;
+    
+    return p->id;
 }
+
 
 bool vector_scene_remove_primitive(VectorScene* scene, int id) {
   if (!scene || id < 0) {
