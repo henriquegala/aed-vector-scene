@@ -1,6 +1,6 @@
 /**
  * @file primitive.c
- * @brief Implementation skeleton of the Primitive ADT (2D Vector Objects)
+ * @brief Implementation of the Primitive ADT (2D Vector Objects)
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
@@ -46,16 +46,17 @@
  *  @details
  *
  * SEGMENT_TOLERANCE (2.0):
- * Expands zero-thickness mathematical line segments into a 4px total thickness
- * hit-box (+/- 2.0px offset) to ensure comfortable pixel selection.
+ * Expands zero-thickness line segments into a 4px total thickness hit-box
+ * (+/- 2.0px offset).
  *
- * MUST remain identical in both spatial query functions:
- * 1. Broad-phase (AABB bounding box calculation)
- * 2. Narrow-phase (exact point-in-segment / distance test)
+ * Used across spatial query functions to:
+ * 1. Allow reliable visual selection (picking) without requiring sub-pixel
+ * accuracy.
+ * 2. Define thick rasterized line borders during PPM image rendering via
+ * contains_point testing.
  *
- * Keeping this value synchronized prevents boundary mismatches between stages,
- * avoiding false negatives where the broad-phase discards clicks before the
- * exact test runs.
+ * MUST remain identical between Broad-phase (AABB) and Narrow-phase
+ * (contains_point) to prevent false negatives during selection queries.
  */
 
 #define SEGMENT_TOLERANCE 2.0
@@ -241,7 +242,7 @@ Primitive *primitive_create_circle(int id, Point center, double radius,
 }
 
 /**
- * @brief reates a Rectangle primitive, validating that dimensions are strictly
+ * @brief Creates a Rectangle primitive, validating that dimensions are strictly
  * positive (width/height > 0) and alpha is normalized [0.0, 1.0]. Returns NULL
  * on invalid parameters or allocation failure.
  */
@@ -345,11 +346,12 @@ bool polygon_add_vertex(Primitive *p, Point pt) {
     size_t new_capacity = 0;
     if (p->geom.polygon.capacity == 0) {
       new_capacity = 4;
-    }
-
-    else {
+    } else {
       new_capacity = 2 * p->geom.polygon.capacity;
     }
+
+    // Assign to temp first so that if realloc fails (returns NULL), the
+    // original vertices pointer is preserved, preventing a memory leak.
 
     Point *temp =
         realloc(p->geom.polygon.vertices, new_capacity * sizeof(Point));
@@ -380,6 +382,9 @@ bool polygon_remove_vertex(Primitive *p, size_t index) {
     return false;
   }
 
+  // Iterating left-to-right shifts elements down into the freed spot;
+  // traversing in reverse would duplicate elements and overwrite valid data.
+
   for (size_t i = index; i < p->geom.polygon.num_vertices - 1; i++) {
     p->geom.polygon.vertices[i] = p->geom.polygon.vertices[i + 1];
   }
@@ -395,9 +400,10 @@ bool polygon_remove_vertex(Primitive *p, size_t index) {
 // ============================================================================
 
 /**
- * @brief Recomputes the Axis-Aligned Bounding Box (AABB) if the primitive is
- * marked dirty. Expands segment AABBs by SEGMENT_TOLERANCE and resets
- * is_aabb_dirty to false.
+ * @brief Recomputes the AABB if marked dirty. Expands segments by
+ * SEGMENT_TOLERANCE and sets an inverted AABB (min > max) for empty polygons to
+ * guarantee all spatial intersection tests fail, before resetting is_aabb_dirty
+ * to false.
  */
 void primitive_update_aabb(Primitive *p) {
   if (p == NULL || !p->is_aabb_dirty) {
@@ -432,6 +438,10 @@ void primitive_update_aabb(Primitive *p) {
 
   case PRIM_POLYGON:
     if (p->geom.polygon.num_vertices == 0) {
+      p->aabb.min.x = 0;
+      p->aabb.min.y = 0;
+      p->aabb.max.x = -1.0;
+      p->aabb.max.y = -1.0;
       break;
     }
 
@@ -494,8 +504,10 @@ void primitive_translate(Primitive *p, double dx, double dy) {
 }
 
 /**
- * @brief Scales a primitive by a positive factor around its center (or segment
- * midpoint/polygon AABB centroid). Validates factor > 0 and marks AABB dirty.
+ * @brief Scales a primitive by a positive factor. Scaling behavior depends on
+ * geometry: Circle scales around center, Rectangle scales relative to fixed
+ * top_left corner, Segment scales around midpoint, and Polygon scales around
+ * its AABB centroid.
  */
 void primitive_scale(Primitive *p, double factor) {
   if (p == NULL || factor <= 0.0) {
@@ -528,9 +540,11 @@ void primitive_scale(Primitive *p, double factor) {
     if (p->geom.polygon.num_vertices == 0) {
       break;
     }
-    if (p->is_aabb_dirty) {
-      primitive_update_aabb(p);
-    }
+
+    // Update AABB first to ensure centroid coordinates (cx, cy) are computed
+    // using up-to-date bounding limits if the geometry was previously modified.
+
+    primitive_update_aabb(p);
 
     double cx = (p->aabb.min.x + p->aabb.max.x) / 2.0;
     double cy = (p->aabb.min.y + p->aabb.max.y) / 2.0;
