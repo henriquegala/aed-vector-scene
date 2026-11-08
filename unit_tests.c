@@ -226,7 +226,18 @@ static void test_phase3_geometry_and_aabb(void) {
 
   Color green = {0, 255, 0};
   Point center = {50.0, 50.0};
+  Point p1_segment = {10.0, 50.0};
+  Point p2_segment = {30.0, 50.0};
+  Point midpoint_segment = {20.0, 52.0};
+  Point wrong_segment = {20.0, 52.1};
+  Point top_left = {10.0, 10.0};
   Primitive *c = primitive_create_circle(1, center, 10.0, green, 1.0, 1);
+  Primitive *segment =
+      primitive_create_segment(2, p1_segment, p2_segment, green, 1.0, 1);
+  Primitive *poly_empty = primitive_create_polygon(3, green, 1.0, 1);
+  Primitive *poly_one = primitive_create_polygon(4, green, 1.0, 1);
+  Primitive *rectangle =
+      primitive_create_rectangle(5, top_left, 20, 5, green, 1.0, 1);
 
   TEST_ASSERT_DOUBLE_NEAR(40.0, c->aabb.min.x, 0.001, "Circle AABB min.x");
   TEST_ASSERT_DOUBLE_NEAR(60.0, c->aabb.max.x, 0.001, "Circle AABB max.x");
@@ -245,6 +256,59 @@ static void test_phase3_geometry_and_aabb(void) {
   TEST_ASSERT_DOUBLE_NEAR(50.0, c->aabb.min.x, 0.001,
                           "Updated AABB after translate");
 
+  TEST_ASSERT_DOUBLE_NEAR(48.0, segment->aabb.min.y, 0.001,
+                          "Segment Tolerance on min y");
+  TEST_ASSERT_DOUBLE_NEAR(52.0, segment->aabb.max.y, 0.001,
+                          "Segment Tolerance on max y");
+
+  TEST_ASSERT(primitive_contains_point(segment, midpoint_segment),
+              "Point returns true on condition");
+  TEST_ASSERT(!primitive_contains_point(segment, wrong_segment),
+              "Point returns false on condition");
+
+  primitive_update_aabb(poly_empty);
+
+  TEST_ASSERT_DOUBLE_NEAR(0.0, poly_empty->aabb.min.x, 0.001,
+                          "Empty poly min.x is 0");
+  TEST_ASSERT_DOUBLE_NEAR(-1.0, poly_empty->aabb.max.x, 0.001,
+                          "Empty poly max.x is -1");
+
+  Point p_single = {50.0, 50.0};
+  polygon_add_vertex(poly_one, p_single);
+
+  Point click_pt = {50.0, 50.0};
+
+  TEST_ASSERT(!primitive_contains_point(poly_empty, click_pt),
+              "Empty poly cannot contain points");
+  TEST_ASSERT(!primitive_contains_point(poly_one, click_pt),
+              "1-vertex poly cannot contain points");
+
+  primitive_scale(rectangle, 2.0);
+
+  TEST_ASSERT_DOUBLE_NEAR(top_left.x, rectangle->geom.rectangle.top_left.x,
+                          0.001, "Top left.x point coordinates stay the same");
+  TEST_ASSERT_DOUBLE_NEAR(top_left.y, rectangle->geom.rectangle.top_left.y,
+                          0.001, "Top left.y point coordinates stay the same");
+  TEST_ASSERT_DOUBLE_NEAR(40.0, rectangle->geom.rectangle.width, 0.001,
+                          "Width multiplies by factor value");
+  TEST_ASSERT_DOUBLE_NEAR(10.0, rectangle->geom.rectangle.height, 0.001,
+                          "Height multiplies by factor value");
+
+  primitive_scale(rectangle, 0.5);
+
+  TEST_ASSERT_DOUBLE_NEAR(top_left.x, rectangle->geom.rectangle.top_left.x,
+                          0.001, "Top left point coordinates stay the same");
+  TEST_ASSERT_DOUBLE_NEAR(top_left.y, rectangle->geom.rectangle.top_left.y,
+                          0.001, "Top left.y point coordinates stay the same");
+  TEST_ASSERT_DOUBLE_NEAR(20.0, rectangle->geom.rectangle.width, 0.001,
+                          "Width multiplies by factor value");
+  TEST_ASSERT_DOUBLE_NEAR(5.0, rectangle->geom.rectangle.height, 0.001,
+                          "Height multiplies by factor value");
+
+  primitive_destroy(rectangle);
+  primitive_destroy(poly_empty);
+  primitive_destroy(poly_one);
+  primitive_destroy(segment);
   primitive_destroy(c);
 }
 
