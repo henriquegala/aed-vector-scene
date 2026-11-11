@@ -9,15 +9,15 @@
  *
  * 1. Tagged Union (Discriminated Union):
  *    All primitive shapes share the same memory layout via a union, as a single
- *    instance cannot simultaneously represent multiple geometry types. An
- * explicit `type` tag (enum) discriminates which union member is active at
- * runtime.
+ *    instance cannot simultaneously represent multiple geometry types.
+ *    An explicit `type` tag (enum) discriminates which union member is active
+ *    at runtime.
  *
  * 2. Dynamic Memory Allocation (Polygon-only):
  *    Since polygons support a variable number of vertices, they are the only
- *    shape requiring heap allocation for vertex data. Consequently,
- * `primitive_destroy` only executes explicit heap deallocation for polygon
- * types.
+ *    shape requiring heap allocation for vertex data.
+ *    Consequently, `primitive_destroy` only executes explicit heap
+ *    deallocation for polygon types.
  *
  * 3. Lazy Evaluation (AABB Caching):
  *    Modifying a primitive invalidates its cached bounding box by setting
@@ -60,6 +60,15 @@
  */
 
 #define SEGMENT_TOLERANCE 2.0
+
+/**
+ * @details
+ *
+ * INITIAL_POLYGON_CAPACITY (4):
+ * A small power-of-two starting capacity that covers basic polygons (triangles,
+ * quadrilaterals) without requiring immediate heap reallocation.
+ */
+#define INITIAL_POLYGON_CAPACITY 4
 
 // ============================================================================
 // HELPER GEOMETRIC MATH FUNCTIONS (PROVIDED)
@@ -134,7 +143,7 @@ static bool math_polygon_contains_point(const Point *vertices,
 }
 
 // ============================================================================
-// INTERNAL AUXILIARY FUNCTIONS (PROVIDED)
+// INTERNAL AUXILIARY FUNCTIONS
 // ============================================================================
 
 /**
@@ -158,6 +167,14 @@ static Primitive *primitive_allocate_common(int id, PrimitiveType type,
   p->aabb.max = (Point){0.0, 0.0};
 
   return p;
+}
+
+/**
+ * @brief Returns true if alpha is within the inclusive range [0.0, 1.0],
+ * ensuring that NaN values evaluate to false and are safely rejected.
+ */
+static bool is_valid_alpha(double alpha) {
+  return (alpha >= 0.0 && alpha <= 1.0);
 }
 
 // ============================================================================
@@ -213,16 +230,17 @@ size_t polygon_get_num_vertices(const Primitive *p) {
 }
 
 // ============================================================================
-// CREATION AND DESTRUCTION FUNCTIONS (STUDENTS MUST COMPLETE)
+// CREATION AND DESTRUCTION FUNCTIONS
 // ============================================================================
 
 /**
- * [PROVIDED AS REFERENCE MODEL]
- * Creates and dynamically allocates a Circle primitive.
+ * @brief
+ * Creates and dynamically allocates a Circle primitive. Safely rejects NaN
+ * values.
  */
 Primitive *primitive_create_circle(int id, Point center, double radius,
                                    Color color, double alpha, int z_index) {
-  if (radius <= 0.0 || alpha < 0.0 || alpha > 1.0) {
+  if (!(radius > 0.0) || !is_valid_alpha(alpha)) {
     return NULL;
   }
 
@@ -244,12 +262,12 @@ Primitive *primitive_create_circle(int id, Point center, double radius,
 /**
  * @brief Creates a Rectangle primitive, validating that dimensions are strictly
  * positive (width/height > 0) and alpha is normalized [0.0, 1.0]. Returns NULL
- * on invalid parameters or allocation failure.
+ * on invalid parameters or allocation failure. Safely rejects NaN values.
  */
 Primitive *primitive_create_rectangle(int id, Point top_left, double width,
                                       double height, Color color, double alpha,
                                       int z_index) {
-  if (width <= 0 || height <= 0 || alpha < 0.0 || alpha > 1.0) {
+  if (!(width > 0 && height > 0) || !is_valid_alpha(alpha)) {
     return NULL;
   }
   Primitive *p =
@@ -270,10 +288,11 @@ Primitive *primitive_create_rectangle(int id, Point top_left, double width,
 /**
  * @brief Creates a Segment primitive, validating that alpha is within
  * [0.0, 1.0]. Initializes line endpoints and computes its initial AABB.
+ * Safely rejects NaN values.
  */
 Primitive *primitive_create_segment(int id, Point p1, Point p2, Color color,
                                     double alpha, int z_index) {
-  if (alpha < 0.0 || alpha > 1.0) {
+  if (!is_valid_alpha(alpha)) {
     return NULL;
   }
   Primitive *p =
@@ -293,11 +312,11 @@ Primitive *primitive_create_segment(int id, Point p1, Point p2, Color color,
 /**
  * @brief Creates an empty Polygon primitive initialized with 0 vertices and
  * zero capacity. Vertex storage is deferred until vertices are dynamically
- * added via polygon_add_vertex.
+ * added via polygon_add_vertex. Safely rejects invalid alpha (including NaN).
  */
 Primitive *primitive_create_polygon(int id, Color color, double alpha,
                                     int z_index) {
-  if (alpha < 0.0 || alpha > 1.0) {
+  if (!is_valid_alpha(alpha)) {
     return NULL;
   }
   Primitive *p =
@@ -329,13 +348,13 @@ void primitive_destroy(Primitive *p) {
 }
 
 // ============================================================================
-// DYNAMIC ARRAY MANIPULATION (POLYGON) (STUDENTS MUST COMPLETE)
+// DYNAMIC ARRAY MANIPULATION (POLYGON)
 // ============================================================================
 
 /**
  * @brief Adds a vertex to a polygon, dynamically reallocating its vertex array
- * using a growth factor of 2 (starting at initial capacity 4) when full. Sets
- * is_aabb_dirty to true.
+ * using a growth factor of 2 (starting at initial capacity defined by
+ * INITIAL_POLYGON_CAPACITY) when full. Sets is_aabb_dirty to true.
  */
 bool polygon_add_vertex(Primitive *p, Point pt) {
   if (p == NULL || p->type != PRIM_POLYGON) {
@@ -345,7 +364,7 @@ bool polygon_add_vertex(Primitive *p, Point pt) {
   if (p->geom.polygon.num_vertices >= p->geom.polygon.capacity) {
     size_t new_capacity = 0;
     if (p->geom.polygon.capacity == 0) {
-      new_capacity = 4;
+      new_capacity = INITIAL_POLYGON_CAPACITY;
     } else {
       new_capacity = 2 * p->geom.polygon.capacity;
     }
@@ -358,10 +377,10 @@ bool polygon_add_vertex(Primitive *p, Point pt) {
 
     if (temp == NULL) {
       return false;
-    } else {
-      p->geom.polygon.capacity = new_capacity;
-      p->geom.polygon.vertices = temp;
     }
+
+    p->geom.polygon.capacity = new_capacity;
+    p->geom.polygon.vertices = temp;
   }
 
   p->geom.polygon.vertices[p->geom.polygon.num_vertices] = pt;
@@ -396,7 +415,7 @@ bool polygon_remove_vertex(Primitive *p, size_t index) {
 }
 
 // ============================================================================
-// GEOMETRIC OPERATIONS AND TRANSFORMATIONS (STUDENTS MUST COMPLETE)
+// GEOMETRIC OPERATIONS AND TRANSFORMATIONS
 // ============================================================================
 
 /**
@@ -438,8 +457,8 @@ void primitive_update_aabb(Primitive *p) {
 
   case PRIM_POLYGON:
     if (p->geom.polygon.num_vertices == 0) {
-      p->aabb.min.x = 0;
-      p->aabb.min.y = 0;
+      p->aabb.min.x = 0.0;
+      p->aabb.min.y = 0.0;
       p->aabb.max.x = -1.0;
       p->aabb.max.y = -1.0;
       break;
@@ -510,7 +529,7 @@ void primitive_translate(Primitive *p, double dx, double dy) {
  * its AABB centroid.
  */
 void primitive_scale(Primitive *p, double factor) {
-  if (p == NULL || factor <= 0.0) {
+  if (p == NULL || !(factor > 0.0)) {
     return;
   }
 
