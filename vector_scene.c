@@ -192,9 +192,19 @@ int vector_scene_add_primitive(VectorScene* scene, Primitive* p) {
    * client).
    */
 
+
+   //Calculations made with temp var to prevent return null
+   //due to lack of memory in realloc
   if(scene->count == scene->capacity){
-    scene->capacity = scene->capacity*2;
-    scene->primitives = realloc(scene->primitives, scene->capacity * sizeof(Primitive*));
+    size_t temp_size = scene->capacity*2;
+    Primitive** temp = realloc(scene->primitives, temp_size * sizeof(Primitive*));
+    if (temp != NULL){
+      scene->capacity = temp_size;
+      scene->primitives = temp;
+    }
+    else {
+      return -1;
+    }
   }
 
   if(p->id < 0){
