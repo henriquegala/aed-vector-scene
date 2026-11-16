@@ -136,8 +136,19 @@ VectorScene* vector_scene_create(int width, int height, Color bg_color) {
    * 1. Allocate the VectorScene data structure.
    * 2. Set capacity = INITIAL_SCENE_CAPACITY.
    */
-  (void)bg_color;
-  return NULL;
+
+   VectorScene* scene = malloc(sizeof(struct _VectorScene));
+   scene->capacity = INITIAL_SCENE_CAPACITY;
+   scene->width = width;
+   scene->height = height;
+   scene->bg_color = bg_color;
+   scene->count = 0;
+   scene->next_auto_id = 0;
+
+   scene->primitives = malloc(INITIAL_SCENE_CAPACITY * sizeof(Primitive*));
+
+
+  return scene;
 }
 
 void vector_scene_destroy(VectorScene* scene) {
@@ -149,7 +160,17 @@ void vector_scene_destroy(VectorScene* scene) {
    * 1. Destroy each scene primitive.
    * 2. Free all allocated memory.
    */
-}
+
+  while(scene->count > 0){
+    scene->count--;
+    primitive_destroy(scene->primitives[scene->count]);
+  }
+
+  free(scene->primitives);
+  free(scene);
+
+  }
+
 
 // ============================================================================
 // COLLECTION MANAGEMENT (STUDENTS MUST COMPLETE)
@@ -170,8 +191,34 @@ int vector_scene_add_primitive(VectorScene* scene, Primitive* p) {
    * NOTE: Scene TAKES OWNERSHIP of pointer p (it no longer belongs to the
    * client).
    */
-  return -1;
+
+
+   //Calculations made with temp var to prevent return null
+   //due to lack of memory in realloc
+  if(scene->count == scene->capacity){
+    size_t temp_size = scene->capacity*2;
+    Primitive** temp = realloc(scene->primitives, temp_size * sizeof(Primitive*));
+    if (temp != NULL){
+      scene->capacity = temp_size;
+      scene->primitives = temp;
+    }
+    else {
+      return -1;
+    }
+  }
+
+  if(p->id < 0){
+    p->id = scene->next_auto_id++;
+  }
+
+  primitive_update_aabb(p);
+
+    scene->primitives[scene->count] = p;
+    scene->count++;
+    
+    return p->id;
 }
+
 
 bool vector_scene_remove_primitive(VectorScene* scene, int id) {
   if (!scene || id < 0) {
@@ -181,9 +228,20 @@ bool vector_scene_remove_primitive(VectorScene* scene, int id) {
   /* TODO: Student Implementation
    * 1. Do not forget to shif left remaining primitives, if needed.
    */
-  return false;
-}
 
+   for(size_t i = 0; i < scene->count; i++){
+      if(primitive_get_id(scene->primitives[i]) == id){
+        scene->count--;
+        primitive_destroy(scene->primitives[i]);
+
+        for(size_t j = i; j < scene->count; j++){
+          scene->primitives[j] = scene->primitives[j+1];
+        }
+        return true;
+      }
+    }
+  return false;
+   }
 // ============================================================================
 // MANIPULATION AND TRANSFORMATIONS (STUDENTS MUST COMPLETE)
 // ============================================================================
@@ -196,10 +254,12 @@ bool vector_scene_translate_primitive(VectorScene* scene, int id, double dx,
 
   /* TODO: Student Implementation
    */
-  (void)id;
-  (void)dx;
-  (void)dy;
-  return false;
+  Primitive* p = vector_scene_get_primitive_by_id(scene, id);
+  if(p != NULL){
+    primitive_translate(p, dx, dy);
+    return true;
+  }
+    return false;
 }
 
 bool vector_scene_set_z_index(VectorScene* scene, int id, int new_z_index) {
@@ -209,8 +269,11 @@ bool vector_scene_set_z_index(VectorScene* scene, int id, int new_z_index) {
 
   /* TODO: Student Implementation
    */
-  (void)id;
-  (void)new_z_index;
+  Primitive* p = vector_scene_get_primitive_by_id(scene, id);
+  if (p != NULL){
+    p->z_index = new_z_index;
+    return true;
+  }
   return false;
 }
 
@@ -229,8 +292,7 @@ bool vector_scene_set_z_index(VectorScene* scene, int id, int new_z_index) {
  * @param count Number of elements in the array.
  * @param stats Pointer to SortStats structure to record performance metrics.
  */
-static void insertion_sort_by_z(Primitive** arr, size_t count,
-                                SortStats* stats) {
+static void insertion_sort_by_z(Primitive** arr, size_t count, SortStats* stats) {
   // TODO: Implement Insertion Sort by z_index
   // - Handle edge cases (count < 2).
   // - Iterate through elements from index 1 to count - 1.
@@ -239,9 +301,26 @@ static void insertion_sort_by_z(Primitive** arr, size_t count,
   // - Shift elements right and increment stats->swaps for every move.
   // - Insert key in its correct sorted position.
 
-  (void)arr;
-  (void)count;
-  (void)stats;
+  if(count < 2){
+    return;
+  }
+
+  for(size_t i = 1; i <= count-1; i++){
+    Primitive* key = arr[i];
+    int j = i-1;
+    while(j >= 0){
+      stats->comparisons++;
+      if(arr[j]->z_index > key->z_index){
+        stats->swaps++;
+        arr[j+1] = arr[j];
+      }
+      else{
+        break;
+      }
+      j--;
+    }
+    arr[j+1] = key;
+  }
 }
 
 /**
@@ -258,21 +337,51 @@ static void insertion_sort_by_z(Primitive** arr, size_t count,
  * @param right Ending index of the second subarray.
  * @param stats Pointer to SortStats structure to track metrics (can be NULL).
  */
-static void merge_by_z(Primitive** arr, Primitive** temp_arr, size_t left,
-                       size_t mid, size_t right, SortStats* stats) {
+static void merge_by_z(Primitive** arr, Primitive** temp_arr, size_t left, size_t mid, size_t right, SortStats* stats) {
   // TODO: Implement Merge step for MergeSort
   // - Merge sorted halves [left..mid] and [mid+1..right] into temp_arr.
   // - Compare z_index of primitives and increment stats->comparisons.
   // - Increment stats->swaps when copying elements to temp_arr and back to arr.
   // - Copy merged elements back from temp_arr to arr[left..right].
 
-  (void)arr;
-  (void)temp_arr;
-  (void)left;
-  (void)mid;
-  (void)right;
-  (void)stats;
+  size_t i = left;
+  size_t j = mid+1;
+  size_t w = left;
+
+  while(i <= mid && j <= right){
+    stats->comparisons++;
+    if(arr[i]->z_index > arr[j]->z_index){
+      temp_arr[w] = arr[j];
+      j++;
+      stats->swaps++;
+    } 
+    else {
+      temp_arr[w] = arr[i];
+      i++;
+      stats->swaps++;
+    }
+    w++;
+  }
+
+  while(i <= mid){
+     stats->swaps++;
+     temp_arr[w] = arr[i];
+     w++;
+     i++;
+  }
+  while(j <= right){
+    stats->swaps++;
+    temp_arr[w] = arr[j];
+    w++;
+    j++;
+  }
+
+  for (i = left; i <= right;i++){
+    stats->swaps++;
+    arr[i] = temp_arr[i];
+  }
 }
+
 
 /**
  * @brief Sorts a subarray of primitives by z_index using O(N log N) MergeSort.
@@ -286,23 +395,27 @@ static void merge_by_z(Primitive** arr, Primitive** temp_arr, size_t left,
  * @param right Ending index of the subarray to sort.
  * @param stats Pointer to SortStats structure to record performance metrics.
  */
-static void merge_sort_by_z(Primitive** arr, Primitive** temp_arr, size_t left,
-                            size_t right, SortStats* stats) {
+static void merge_sort_by_z(Primitive** arr, Primitive** temp_arr, size_t left,size_t right, SortStats* stats) {
   // TODO: Implement recursive MergeSort
   // - Base case: if left >= right, return.
   // - Calculate mid = left + (right - left) / 2.
   // - Recursively call merge_sort_by_z for [left..mid] and [mid+1..right].
   // - Call merge_by_z to merge the two sorted halves.
 
-  (void)arr;
-  (void)temp_arr;
-  (void)left;
-  (void)right;
-  (void)stats;
+  if(left >= right){
+    return;
+  }
+
+  size_t mid = ((right-left)/2)+left;
+
+  merge_sort_by_z(arr, temp_arr, left, mid, stats);
+  merge_sort_by_z(arr, temp_arr, mid+1, right, stats);
+
+  merge_by_z(arr, temp_arr, left, mid, right, stats);
+
 }
 
-void vector_scene_sort_by_z(VectorScene* scene, bool use_fast_sort,
-                            SortStats* stats) {
+void vector_scene_sort_by_z(VectorScene* scene, bool use_fast_sort, SortStats* stats) {
   if (scene == NULL || scene->count < 2) return;
 
   /* TODO: Student Implementation & Benchmark Study
@@ -312,12 +425,19 @@ void vector_scene_sort_by_z(VectorScene* scene, bool use_fast_sort,
    * Increment stats->comparisons and stats->swaps on every check/swap!
    */
 
-  (void)use_fast_sort;
-  (void)stats;
+   stats->swaps = 0;
+   stats->comparisons = 0;
+
+   if(use_fast_sort == false){
+      insertion_sort_by_z(scene->primitives, scene->count, stats);
+      return;
+   }
+    Primitive** temp_arr = malloc(scene->count*sizeof(Primitive*));
+    merge_sort_by_z(scene->primitives, temp_arr, 0, scene->count-1, stats);
+    free(temp_arr);
 }
 
-Primitive* vector_scene_pick_top_primitive(const VectorScene* scene, Point pt,
-                                           bool is_opt, PickStats* stats) {
+Primitive* vector_scene_pick_top_primitive(const VectorScene* scene, Point pt, bool is_opt, PickStats* stats) {
   if (!scene) {
     return NULL;
   }
@@ -329,8 +449,27 @@ Primitive* vector_scene_pick_top_primitive(const VectorScene* scene, Point pt,
    * Phase 2 (Narrow-phase): Exact check primitive_contains_point
    * (increment stats->exact_tests++). Return topmost matching primitive.
    */
-  (void)pt;
-  (void)stats;
+
+  stats->aabb_tests = 0;
+  stats->exact_tests = 0;
+
+  for(int i = scene->count-1; i>=0; i--){
+    Primitive* p = scene->primitives[i];
+
+    if(is_opt){
+      stats->aabb_tests++;
+      BoundingBox box = primitive_get_aabb(p);
+
+      if (pt.x < box.min.x || pt.x > box.max.x || pt.y < box.min.y || pt.y >box.max.y){
+        continue;
+      }
+    }
+    stats->exact_tests++;
+    if(primitive_contains_point(p, pt)){
+      return p;
+    }
+  }
+
   return NULL;
 }
 
@@ -338,8 +477,7 @@ Primitive* vector_scene_pick_top_primitive(const VectorScene* scene, Point pt,
 // RENDERING / RASTERIZATION (STUDENTS MUST COMPLETE)
 // ============================================================================
 
-bool vector_scene_render(const VectorScene* scene,
-                         const char* output_filename) {
+bool vector_scene_render(const VectorScene* scene, const char* output_filename) {
   if (!scene || !output_filename) {
     return false;
   }
@@ -357,7 +495,52 @@ bool vector_scene_render(const VectorScene* scene,
    * 4. Call save_ppm_image(output_filename, width, height, pixel_buffer).
    * 5. Free buffers and return true.
    */
-  return false;
+  
+  SortStats stats = {0,0};
+
+
+  //a)
+uint8_t* buffer = malloc(scene->width * scene->height * 3);
+
+if(buffer != NULL){
+  for(size_t i = 0; i < scene->width * scene->height; i++){
+    buffer[i*3] = scene->bg_color.r;
+    buffer[i*3+1] = scene->bg_color.g;
+    buffer[i*3+2] = scene->bg_color.b;
+  }
+}
+
+
+
+vector_scene_sort_by_z((VectorScene*)scene, true, &stats);
+
+  for(size_t i = 0; i < scene->count; i++){
+    Primitive* p = scene->primitives[i];
+    BoundingBox bx = primitive_get_aabb(p);
+
+    int x_min = (int)fmax(0.0, bx.min.x);
+    int x_max = (int)fmin((double)(scene->width - 1), bx.max.x);
+    int y_min = (int)fmax(0.0, bx.min.y);
+    int y_max = (int)fmin((double)(scene->height - 1), bx.max.y);
+
+    for(int y = y_min; y <= y_max; y++){
+      for(int x = x_min; x <= x_max; x++){
+        Point center = {(double)x + 0.5, (double)y + 0.5};
+
+        if(primitive_contains_point(p, center)){
+          int idx = (y * scene->width + x) * 3;
+          double al = p->alpha;
+
+          buffer[idx] = (uint8_t)((p->color.r*al) + (buffer[idx]*(1.0 - al)));
+          buffer[idx+1] = (uint8_t)((p->color.g*al) + (buffer[idx + 1] * (1.0 - al)));
+          buffer[idx+2] = (uint8_t)((p->color.b*al) + (buffer[idx + 2] * (1.0 - al)));
+        }
+      }
+    }
+  }
+  bool suc = save_ppm_image(output_filename, scene->width, scene->height, buffer);
+  free(buffer);
+  return suc;
 }
 
 // ============================================================================
