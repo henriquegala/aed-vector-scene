@@ -511,6 +511,72 @@ static void test_phase4_scene_collection(void) {
               "Remove primitive by ID");
   TEST_ASSERT_SIZE_EQ(0, vector_scene_get_count(scene), "Scene count == 0");
 
+  // --- Testes complementares Fase 4 ---
+  TEST_ASSERT_NULL(vector_scene_create(0, 100, bg), "Scene rejects width == 0");
+  TEST_ASSERT_NULL(vector_scene_create(100, -5, bg),
+                   "Scene rejects negative height");
+  vector_scene_destroy(NULL); // NULL-safe check
+
+  VectorScene *s4 = vector_scene_create(800, 600, bg);
+  TEST_ASSERT_NOT_NULL(s4, "Scene s4 created");
+
+  // Politica de IDs: manual 0 seguido de auto (-1) nao deve colidir
+  Primitive *manual0 = primitive_create_circle(0, center, 10.0, red, 1.0, 1);
+  Primitive *auto_p = primitive_create_circle(-1, center, 15.0, red, 1.0, 2);
+  int id_m = vector_scene_add_primitive(s4, manual0);
+  int id_a = vector_scene_add_primitive(s4, auto_p);
+  TEST_ASSERT_INT_EQ(0, id_m, "Manual ID 0 preserved");
+  TEST_ASSERT(id_a > 0, "Auto ID skips collision with manual ID 0");
+
+  // Translate e Set Z-Index (validos e inexistentes)
+  TEST_ASSERT(vector_scene_translate_primitive(s4, id_m, 25.0, -10.0),
+              "Translate primitive by ID succeeds");
+  BoundingBox moved_box =
+      primitive_get_aabb(vector_scene_get_primitive_by_id(s4, id_m));
+  TEST_ASSERT_DOUBLE_NEAR(115.0, moved_box.min.x, 0.001,
+                          "Translated primitive AABB min.x updated");
+  TEST_ASSERT(!vector_scene_translate_primitive(s4, 99999, 1.0, 1.0),
+              "Translate nonexistent ID fails");
+
+  TEST_ASSERT(vector_scene_set_z_index(s4, id_m, 50), "Set z_index succeeds");
+  TEST_ASSERT_INT_EQ(
+      50, primitive_get_z_index(vector_scene_get_primitive_by_id(s4, id_m)),
+      "Updated z_index matches");
+  TEST_ASSERT(!vector_scene_set_z_index(s4, 99999, 10),
+              "Set z_index nonexistent ID fails");
+
+  // Expansao dinamica para 1000 primitivas + remocoes (inicio, meio, fim)
+  for (int i = 0; i < 1000; i++) {
+    Primitive *extra =
+        primitive_create_circle(-1, (Point){(double)i, 50.0}, 5.0, red, 1.0, i);
+    TEST_ASSERT(vector_scene_add_primitive(s4, extra) >= 0,
+                "Add stress primitive succeeds");
+  }
+  TEST_ASSERT_SIZE_EQ(1002, vector_scene_get_count(s4),
+                      "Scene holds 1002 primitives");
+
+  int first_id = primitive_get_id(vector_scene_get_primitive_by_index(s4, 0));
+  int mid_id = primitive_get_id(vector_scene_get_primitive_by_index(s4, 500));
+  int last_id = primitive_get_id(vector_scene_get_primitive_by_index(s4, 1001));
+  TEST_ASSERT(vector_scene_remove_primitive(s4, first_id), "Remove first");
+  TEST_ASSERT(vector_scene_remove_primitive(s4, mid_id), "Remove middle");
+  TEST_ASSERT(vector_scene_remove_primitive(s4, last_id), "Remove last");
+  TEST_ASSERT_SIZE_EQ(999, vector_scene_get_count(s4),
+                      "Count == 999 after 3 removals");
+
+  // Save & Load (.vsc) + protecao contra segunda linha SCENE
+  TEST_ASSERT(vector_scene_save_text(s4, "test_scene_io.vsc"),
+              "Save scene text succeeds");
+  VectorScene *loaded = vector_scene_load_text("test_scene_io.vsc");
+  TEST_ASSERT_NOT_NULL(loaded, "Load scene text succeeds");
+  if (loaded) {
+    TEST_ASSERT_SIZE_EQ(999, vector_scene_get_count(loaded),
+                        "Loaded scene count matches");
+    vector_scene_destroy(loaded);
+  }
+  remove("test_scene_io.vsc");
+  vector_scene_destroy(s4);
+
   vector_scene_destroy(scene);
 }
 
@@ -553,6 +619,94 @@ static void test_phase5_sorting_picking_render(void) {
   // Render Test
   TEST_ASSERT(vector_scene_render(scene, "test_render.ppm"),
               "Render output file");
+
+  // --- Testes complementares Fase 5 (Edge cases, estabilidade, unsorted) ---
+  VectorScene *empty_s = vector_scene_create(100, 100, bg);
+  SortStats ss_empty = {99, 99};
+  vector_scene_sort_by_z(empty_s, true, &ss_empty);
+  TEST_ASSERT(ss_empty.comparisons == 0 && ss_empty.swaps == 0,
+              "Sort on empty scene resets stats to 0");
+  vector_scene_sort_by_z(empty_s, false, NULL); // stats == NULL safe
+
+  PickStats ps_empty = {99, 99};
+  TEST_ASSERT_NULL(vector_scene_pick_top_primitive(empty_s, (Point){10, 10},
+                                                   true, &ps_empty),
+                   "Pick on empty scene returns NULL");
+  TEST_ASSERT(ps_empty.aabb_tests == 0 && ps_empty.exact_tests == 0,
+              "Pick on empty scene resets stats to 0");
+  TEST_ASSERT_NULL(
+      vector_scene_pick_top_primitive(empty_s, (Point){10, 10}, false, NULL),
+      "Pick with stats == NULL on empty scene safe");
+  TEST_ASSERT(vector_scene_render(empty_s, "test_empty_render.ppm"),
+              "Render empty scene succeeds");
+  remove("test_empty_render.ppm");
+  vector_scene_destroy(empty_s);
+
+  // Picking em cena DESORDENADA + apos set_z_index + modos opt/dir + stats NULL
+  VectorScene *s5 = vector_scene_create(300, 300, bg);
+  Primitive *z10 =
+      primitive_create_circle(1, (Point){100, 100}, 40, c1_color, 1.0, 10);
+  Primitive *z30 =
+      primitive_create_circle(2, (Point){100, 100}, 40, c2_color, 1.0, 30);
+  Primitive *z20 =
+      primitive_create_circle(3, (Point){100, 100}, 40, c1_color, 0.5, 20);
+  Primitive *off = primitive_create_rectangle(4, (Point){-500, -500}, 20, 20,
+                                              c1_color, 1.0, 40);
+  Primitive *invis =
+      primitive_create_circle(5, (Point){100, 100}, 40, c1_color, 0.0, 50);
+
+  vector_scene_add_primitive(s5, z10);
+  vector_scene_add_primitive(s5, z30);
+  vector_scene_add_primitive(s5, z20);
+  vector_scene_add_primitive(s5, off);
+
+  // Cena esta desordenada: [z=10, z=30, z=20, off(z=40)]
+  Primitive *pick_opt =
+      vector_scene_pick_top_primitive(s5, (Point){100, 100}, true, NULL);
+  Primitive *pick_dir =
+      vector_scene_pick_top_primitive(s5, (Point){100, 100}, false, NULL);
+  TEST_ASSERT_INT_EQ(2, primitive_get_id(pick_opt),
+                     "Opt pick on unsorted scene returns highest z (30)");
+  TEST_ASSERT_INT_EQ(2, primitive_get_id(pick_dir),
+                     "Direct pick on unsorted scene returns highest z (30)");
+
+  // Render nao deve mutar a ordem interna da cena const
+  TEST_ASSERT(vector_scene_render(s5, "test_const_render.ppm"),
+              "Render unsorted scene with off-canvas primitive succeeds");
+  TEST_ASSERT_INT_EQ(
+      1, primitive_get_id(vector_scene_get_primitive_by_index(s5, 0)),
+      "Render preserves original order (index 0 still ID 1)");
+  TEST_ASSERT_INT_EQ(
+      2, primitive_get_id(vector_scene_get_primitive_by_index(s5, 1)),
+      "Render preserves original order (index 1 still ID 2)");
+  remove("test_const_render.ppm");
+
+  // Mudar z_index e voltar a testar picking sem ordenar
+  vector_scene_set_z_index(s5, 1, 100);
+  Primitive *after_z =
+      vector_scene_pick_top_primitive(s5, (Point){100, 100}, true, NULL);
+  TEST_ASSERT_INT_EQ(1, primitive_get_id(after_z),
+                     "Pick reflects set_z_index without requiring sort");
+
+  // Insertion Sort (use_fast_sort == false) + estabilidade em z_index iguais
+  vector_scene_add_primitive(s5, invis); // z=50
+  vector_scene_set_z_index(s5, 1, 20);   // agora ha dois com z=20 (ID 1 e ID 3)
+  SortStats ins_stats = {0, 0};
+  vector_scene_sort_by_z(s5, false, &ins_stats);
+  TEST_ASSERT(ins_stats.comparisons > 0, "Insertion sort counted comparisons");
+  // Ordem esperada: ID 1 (z=20), ID 3 (z=20), ID 2 (z=30), ID 4 (z=40), ID 5
+  // (z=50)
+  TEST_ASSERT_INT_EQ(
+      1, primitive_get_id(vector_scene_get_primitive_by_index(s5, 0)),
+      "Insertion sort stable: ID 1 before ID 3");
+  TEST_ASSERT_INT_EQ(
+      3, primitive_get_id(vector_scene_get_primitive_by_index(s5, 1)),
+      "Insertion sort stable: ID 3 second");
+  TEST_ASSERT_INT_EQ(
+      5, primitive_get_id(vector_scene_get_primitive_by_index(s5, 4)),
+      "Insertion sort max z last");
+
+  vector_scene_destroy(s5);
 
   vector_scene_destroy(scene);
 }
