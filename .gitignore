@@ -5,3 +5,4 @@ bench
 *.ppm
 created_scene.vsc
 modified_scene.vsc
+picking_results.csv
