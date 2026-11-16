@@ -7,10 +7,10 @@
  */
 
 /**
- * STUDENT NAME:
- * STUDENT NUMBER:
- * STUDENT NAME:
- * STUDENT NUMBER:
+ * STUDENT NAME: Henrique Gala
+ * STUDENT NUMBER: 131898
+ * STUDENT NAME: Tomás Marques
+ * STUDENT NUMBER: 132163
  */
 
 #include "vector_scene.h"
