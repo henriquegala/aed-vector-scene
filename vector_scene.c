@@ -229,9 +229,8 @@ bool vector_scene_remove_primitive(VectorScene *scene, int id) {
         scene->primitives[j] = scene->primitives[j + 1];
       }
 
-      if (scene->count < 2)
-        scene->is_sorted = true;
-
+      if (scene->count < 2) scene->is_sorted = true;
+      
       return true;
     }
   }
@@ -712,6 +711,15 @@ VectorScene *vector_scene_load_text(const char *filename) {
           Color color = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
           Primitive *p = primitive_create_polygon(id, color, alpha, z_index);
           if (p) {
+            char *ptr = line;
+            for (int k = 0; k < 7; k++) {
+              while (*ptr && *ptr != ' ' && *ptr != '\t') {
+                ptr++;
+              }
+              while (*ptr && (*ptr == ' ' || *ptr == '\t')) {
+                ptr++;
+              }
+            }
             bool poly_ok = true;
             for (size_t v = 0; v < num_verts; v++) {
               double vx, vy;
@@ -719,7 +727,7 @@ VectorScene *vector_scene_load_text(const char *filename) {
                   polygon_add_vertex(p, (Point){vx, vy})) {
                 for (int k = 0; k < 2; k++) {
                   while (*ptr && *ptr != ' ' && *ptr != '\t' && *ptr != '\n' &&
-                         *ptr != '\r') {
+                        *ptr != '\r') {
                     ptr++;
                   }
                   while (*ptr && (*ptr == ' ' || *ptr == '\t' || *ptr == '\n' ||

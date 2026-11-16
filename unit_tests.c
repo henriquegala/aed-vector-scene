@@ -546,12 +546,17 @@ static void test_phase4_scene_collection(void) {
               "Set z_index nonexistent ID fails");
 
   // Expansao dinamica para 1000 primitivas + remocoes (inicio, meio, fim)
+  bool stress_ok = true;
   for (int i = 0; i < 1000; i++) {
-    Primitive *extra =
-        primitive_create_circle(-1, (Point){(double)i, 50.0}, 5.0, red, 1.0, i);
-    TEST_ASSERT(vector_scene_add_primitive(s4, extra) >= 0,
-                "Add stress primitive succeeds");
+    Primitive *extra = primitive_create_circle(
+        -1, (Point){(double)i, 50.0}, 5.0, red, 1.0, i);
+    if (vector_scene_add_primitive(s4, extra) < 0) {
+      primitive_destroy(extra);
+      stress_ok = false;
+      break;
+    }
   }
+TEST_ASSERT(stress_ok, "Add 1000 stress primitives succeeds");
   TEST_ASSERT_SIZE_EQ(1002, vector_scene_get_count(s4),
                       "Scene holds 1002 primitives");
 
