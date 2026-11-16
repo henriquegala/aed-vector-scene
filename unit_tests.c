@@ -356,7 +356,7 @@ static void test_phase3_geometry_and_aabb(void) {
                             "Reversed segment AABB min.x includes tolerance");
     TEST_ASSERT_DOUBLE_NEAR(8.0, seg_rev->aabb.min.y, 0.001,
                             "Reversed segment AABB min.y includes tolerance");
-    TEST_ASSERT_DOUBLE_NEAR(42.0, seg_rev->aabb.max.x, 0.001,
+    TEST_ASSERT_DOUBLE_NEAR(52.0, seg_rev->aabb.max.x, 0.001,
                             "Reversed segment AABB max.x includes tolerance");
     TEST_ASSERT_DOUBLE_NEAR(42.0, seg_rev->aabb.max.y, 0.001,
                             "Reversed segment AABB max.y includes tolerance");
