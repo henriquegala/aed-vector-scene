@@ -22,49 +22,49 @@ static int g_tests_run = 0;
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
 
-#define TEST_ASSERT(cond, msg)                                        \
-  do {                                                                \
-    g_tests_run++;                                                    \
-    if (cond) {                                                       \
-      g_tests_passed++;                                               \
-    } else {                                                          \
-      g_tests_failed++;                                               \
-      printf("  [FAIL] %s (Line %d): %s\n", __func__, __LINE__, msg); \
-    }                                                                 \
+#define TEST_ASSERT(cond, msg)                                                 \
+  do {                                                                         \
+    g_tests_run++;                                                             \
+    if (cond) {                                                                \
+      g_tests_passed++;                                                        \
+    } else {                                                                   \
+      g_tests_failed++;                                                        \
+      printf("  [FAIL] %s (Line %d): %s\n", __func__, __LINE__, msg);          \
+    }                                                                          \
   } while (0)
 
 #define TEST_ASSERT_NOT_NULL(ptr, msg) TEST_ASSERT((ptr) != NULL, msg)
 #define TEST_ASSERT_NULL(ptr, msg) TEST_ASSERT((ptr) == NULL, msg)
 
-#define TEST_ASSERT_INT_EQ(expected, actual, msg)                         \
-  do {                                                                    \
-    int _exp = (expected);                                                \
-    int _act = (actual);                                                  \
-    char _buf[256];                                                       \
-    snprintf(_buf, sizeof(_buf), "%s (Expected: %d, Got: %d)", msg, _exp, \
-             _act);                                                       \
-    TEST_ASSERT(_exp == _act, _buf);                                      \
+#define TEST_ASSERT_INT_EQ(expected, actual, msg)                              \
+  do {                                                                         \
+    int _exp = (expected);                                                     \
+    int _act = (actual);                                                       \
+    char _buf[256];                                                            \
+    snprintf(_buf, sizeof(_buf), "%s (Expected: %d, Got: %d)", msg, _exp,      \
+             _act);                                                            \
+    TEST_ASSERT(_exp == _act, _buf);                                           \
   } while (0)
 
-#define TEST_ASSERT_SIZE_EQ(expected, actual, msg)                          \
-  do {                                                                      \
-    size_t _exp = (expected);                                               \
-    size_t _act = (actual);                                                 \
-    char _buf[256];                                                         \
-    snprintf(_buf, sizeof(_buf), "%s (Expected: %zu, Got: %zu)", msg, _exp, \
-             _act);                                                         \
-    TEST_ASSERT(_exp == _act, _buf);                                        \
+#define TEST_ASSERT_SIZE_EQ(expected, actual, msg)                             \
+  do {                                                                         \
+    size_t _exp = (expected);                                                  \
+    size_t _act = (actual);                                                    \
+    char _buf[256];                                                            \
+    snprintf(_buf, sizeof(_buf), "%s (Expected: %zu, Got: %zu)", msg, _exp,    \
+             _act);                                                            \
+    TEST_ASSERT(_exp == _act, _buf);                                           \
   } while (0)
 
-#define TEST_ASSERT_DOUBLE_NEAR(expected, actual, tol, msg)                   \
-  do {                                                                        \
-    double _exp = (expected);                                                 \
-    double _act = (actual);                                                   \
-    double _diff = fabs(_exp - _act);                                         \
-    char _buf[256];                                                           \
-    snprintf(_buf, sizeof(_buf), "%s (Expected: %.3f, Got: %.3f)", msg, _exp, \
-             _act);                                                           \
-    TEST_ASSERT(_diff <= (tol), _buf);                                        \
+#define TEST_ASSERT_DOUBLE_NEAR(expected, actual, tol, msg)                    \
+  do {                                                                         \
+    double _exp = (expected);                                                  \
+    double _act = (actual);                                                    \
+    double _diff = fabs(_exp - _act);                                          \
+    char _buf[256];                                                            \
+    snprintf(_buf, sizeof(_buf), "%s (Expected: %.3f, Got: %.3f)", msg, _exp,  \
+             _act);                                                            \
+    TEST_ASSERT(_diff <= (tol), _buf);                                         \
   } while (0)
 
 // ============================================================================
@@ -76,7 +76,7 @@ static void test_phase1_primitive_constructors(void) {
 
   Color red = {255, 0, 0};
   Point center = {10.0, 20.0};
-  Primitive* c = primitive_create_circle(1, center, 5.0, red, 1.0, 10);
+  Primitive *c = primitive_create_circle(1, center, 5.0, red, 1.0, 10);
   TEST_ASSERT_NOT_NULL(c, "Circle allocation failed");
   if (c) {
     TEST_ASSERT_INT_EQ(1, c->id, "Circle ID match");
@@ -88,7 +88,7 @@ static void test_phase1_primitive_constructors(void) {
   }
 
   Point top_left = {5.0, 5.0};
-  Primitive* r =
+  Primitive *r =
       primitive_create_rectangle(2, top_left, 20.0, 10.0, red, 0.8, 5);
   TEST_ASSERT_NOT_NULL(r, "Rectangle allocation failed");
   if (r) {
@@ -100,7 +100,7 @@ static void test_phase1_primitive_constructors(void) {
   }
 
   Point p1 = {0.0, 0.0}, p2 = {10.0, 10.0};
-  Primitive* s = primitive_create_segment(3, p1, p2, red, 1.0, 2);
+  Primitive *s = primitive_create_segment(3, p1, p2, red, 1.0, 2);
   TEST_ASSERT_NOT_NULL(s, "Segment allocation failed");
   if (s) {
     TEST_ASSERT_INT_EQ(3, s->id, "Segment ID match");
@@ -108,7 +108,7 @@ static void test_phase1_primitive_constructors(void) {
     primitive_destroy(s);
   }
 
-  Primitive* poly = primitive_create_polygon(4, red, 0.5, 1);
+  Primitive *poly = primitive_create_polygon(4, red, 0.5, 1);
   TEST_ASSERT_NOT_NULL(poly, "Polygon allocation failed");
   if (poly) {
     TEST_ASSERT_INT_EQ(4, poly->id, "Polygon ID match");
@@ -118,11 +118,66 @@ static void test_phase1_primitive_constructors(void) {
     primitive_destroy(poly);
   }
 
-  // Invalid parameters check
-  Primitive* invalid = primitive_create_circle(5, center, -2.0, red, 1.0, 1);
-  TEST_ASSERT_NULL(invalid, "Circle rejects negative radius");
+  // --- Circle validations ---
+  TEST_ASSERT_NULL(primitive_create_circle(5, center, -2.0, red, 1.0, 1),
+                   "Circle rejects negative radius");
+  TEST_ASSERT_NULL(primitive_create_circle(5, center, 0.0, red, 1.0, 1),
+                   "Circle rejects radius == 0.0");
+  TEST_ASSERT_NULL(primitive_create_circle(5, center, NAN, red, 1.0, 1),
+                   "Circle rejects radius == NAN");
+  TEST_ASSERT_NULL(primitive_create_circle(5, center, 5.0, red, -0.01, 1),
+                   "Circle rejects alpha < 0.0");
+  TEST_ASSERT_NULL(primitive_create_circle(5, center, 5.0, red, 1.01, 1),
+                   "Circle rejects alpha > 1.0");
+  TEST_ASSERT_NULL(primitive_create_circle(5, center, 5.0, red, NAN, 1),
+                   "Circle rejects alpha == NAN");
 
-  primitive_destroy(NULL);  // Safe destroy check
+  // --- Rectangle validations ---
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, -4.0, 5.0, red, 0.5, 5),
+      "Rectangle rejects negative width");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 0.0, 5.0, red, 0.5, 5),
+      "Rectangle rejects width == 0.0");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 5.0, -5.0, red, 0.7, 5),
+      "Rectangle rejects negative height");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 5.0, 0.0, red, 0.7, 5),
+      "Rectangle rejects height == 0.0");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, NAN, 5.0, red, 0.5, 5),
+      "Rectangle rejects width == NAN");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 5.0, NAN, red, 0.7, 5),
+      "Rectangle rejects height == NAN");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 5.0, 7.0, red, -0.01, 5),
+      "Rectangle rejects alpha < 0.0");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 5.0, 7.0, red, 1.01, 5),
+      "Rectangle rejects alpha > 1.0");
+  TEST_ASSERT_NULL(
+      primitive_create_rectangle(6, top_left, 5.0, 7.0, red, NAN, 5),
+      "Rectangle rejects alpha == NAN");
+
+  // --- Segment validations ---
+  TEST_ASSERT_NULL(primitive_create_segment(7, p1, p2, red, -0.1, 1),
+                   "Segment rejects alpha < 0.0");
+  TEST_ASSERT_NULL(primitive_create_segment(7, p1, p2, red, 1.1, 1),
+                   "Segment rejects alpha > 1.0");
+  TEST_ASSERT_NULL(primitive_create_segment(7, p1, p2, red, NAN, 1),
+                   "Segment rejects alpha == NAN");
+
+  // --- Polygon validations ---
+  TEST_ASSERT_NULL(primitive_create_polygon(8, red, -0.1, 1),
+                   "Polygon rejects alpha < 0.0");
+  TEST_ASSERT_NULL(primitive_create_polygon(8, red, 1.1, 1),
+                   "Polygon rejects alpha > 1.0");
+  TEST_ASSERT_NULL(primitive_create_polygon(8, red, NAN, 1),
+                   "Polygon rejects alpha == NAN");
+
+  primitive_destroy(NULL); // Safe destroy check
 }
 
 // ============================================================================
@@ -133,7 +188,9 @@ static void test_phase2_polygon_manipulation(void) {
   printf("\n--- Running Phase 2 Tests: Polygon Dynamic Array ---\n");
 
   Color blue = {0, 0, 255};
-  Primitive* poly = primitive_create_polygon(10, blue, 1.0, 1);
+  Primitive *poly = primitive_create_polygon(10, blue, 1.0, 1);
+  Primitive *poly_oneV = primitive_create_polygon(11, blue, 1.0, 1);
+  Primitive *poly_stress = primitive_create_polygon(12, blue, 1.0, 1);
   TEST_ASSERT_NOT_NULL(poly, "Polygon creation");
 
   Point v1 = {0.0, 0.0}, v2 = {10.0, 0.0}, v3 = {5.0, 10.0}, v4 = {0.0, 5.0};
@@ -145,16 +202,71 @@ static void test_phase2_polygon_manipulation(void) {
   TEST_ASSERT_SIZE_EQ(4, poly->geom.polygon.num_vertices, "4 vertices added");
   TEST_ASSERT(poly->is_aabb_dirty, "Adding vertex sets is_aabb_dirty");
 
-  // Remove vertex at index 1 (v2)
+  // Remove vertex at index 1 (v2) and verify full content shift
   TEST_ASSERT(polygon_remove_vertex(poly, 1), "Remove vertex index 1");
   TEST_ASSERT_SIZE_EQ(3, poly->geom.polygon.num_vertices, "3 vertices left");
+  TEST_ASSERT_DOUBLE_NEAR(0.0, poly->geom.polygon.vertices[0].x, 0.001,
+                          "Index 0 preserved (v1.x)");
   TEST_ASSERT_DOUBLE_NEAR(5.0, poly->geom.polygon.vertices[1].x, 0.001,
-                          "Shift verification");
+                          "Index 1 shifted correctly (v3.x)");
+  TEST_ASSERT_DOUBLE_NEAR(10.0, poly->geom.polygon.vertices[1].y, 0.001,
+                          "Index 1 shifted correctly (v3.y)");
+  TEST_ASSERT_DOUBLE_NEAR(0.0, poly->geom.polygon.vertices[2].x, 0.001,
+                          "Index 2 shifted correctly (v4.x)");
+  TEST_ASSERT_DOUBLE_NEAR(5.0, poly->geom.polygon.vertices[2].y, 0.001,
+                          "Index 2 shifted correctly (v4.y)");
 
   // Out of bounds removal
   TEST_ASSERT(!polygon_remove_vertex(poly, 10), "Out of bounds removal fails");
 
+  // Stress test: dynamic resizing progression (4 -> 8 -> 16 -> ... -> 128)
+  for (int i = 0; i < 100; i++) {
+    Point pt = {(double)i, (double)i};
+    polygon_add_vertex(poly_stress, pt);
+    if (i == 4) {
+      TEST_ASSERT_SIZE_EQ(8, poly_stress->geom.polygon.capacity,
+                          "Add vertex number 5 doubles capacity to 8");
+    } else if (i == 8) {
+      TEST_ASSERT_SIZE_EQ(16, poly_stress->geom.polygon.capacity,
+                          "Add vertex number 9 doubles capacity to 16");
+    } else if (i == 99) {
+      TEST_ASSERT_SIZE_EQ(128, poly_stress->geom.polygon.capacity,
+                          "Add vertex number 100 capacity is 128");
+    }
+  }
+
+  TEST_ASSERT(!polygon_remove_vertex(poly_stress, 100),
+              "Out of bounds removal fails");
+
+  TEST_ASSERT(polygon_remove_vertex(poly_stress, 99), "Remove vertex 99");
+
+  TEST_ASSERT_SIZE_EQ(99, poly_stress->geom.polygon.num_vertices,
+                      "Number of vertices is 99");
+
+  TEST_ASSERT_SIZE_EQ(128, poly_stress->geom.polygon.capacity,
+                      "Capacity remains 128");
+
+  TEST_ASSERT(
+      polygon_remove_vertex(poly_stress, 0),
+      "Remove vertex at index 0 forcing shift of all remaining elements");
+
+  TEST_ASSERT_SIZE_EQ(98, poly_stress->geom.polygon.num_vertices,
+                      "Number of vertices is 98");
+  TEST_ASSERT_DOUBLE_NEAR(1.0, poly_stress->geom.polygon.vertices[0].x, 0.001,
+                          "New head at index 0 is old index 1");
+
+  // Polygon becoming empty via removal
+  polygon_add_vertex(poly_oneV, v1);
+  TEST_ASSERT(polygon_remove_vertex(poly_oneV, 0),
+              "Remove only vertex from a polygon");
+  TEST_ASSERT_SIZE_EQ(0, poly_oneV->geom.polygon.num_vertices,
+                      "Number of vertices is 0");
+  TEST_ASSERT(!polygon_remove_vertex(poly_oneV, 0),
+              "Removing from already empty polygon fails safely");
+
   primitive_destroy(poly);
+  primitive_destroy(poly_stress);
+  primitive_destroy(poly_oneV);
 }
 
 // ============================================================================
@@ -166,8 +278,21 @@ static void test_phase3_geometry_and_aabb(void) {
 
   Color green = {0, 255, 0};
   Point center = {50.0, 50.0};
-  Primitive* c = primitive_create_circle(1, center, 10.0, green, 1.0, 1);
+  Point p1_segment = {10.0, 50.0};
+  Point p2_segment = {30.0, 50.0};
+  Point midpoint_segment = {20.0, 52.0};
+  Point wrong_segment = {20.0, 52.1};
+  Point top_left = {10.0, 10.0};
 
+  Primitive *c = primitive_create_circle(1, center, 10.0, green, 1.0, 1);
+  Primitive *segment =
+      primitive_create_segment(2, p1_segment, p2_segment, green, 1.0, 1);
+  Primitive *poly_empty = primitive_create_polygon(3, green, 1.0, 1);
+  Primitive *poly_one = primitive_create_polygon(4, green, 1.0, 1);
+  Primitive *rectangle =
+      primitive_create_rectangle(5, top_left, 20.0, 5.0, green, 1.0, 1);
+
+  // --- Circle AABB & Containment ---
   TEST_ASSERT_DOUBLE_NEAR(40.0, c->aabb.min.x, 0.001, "Circle AABB min.x");
   TEST_ASSERT_DOUBLE_NEAR(60.0, c->aabb.max.x, 0.001, "Circle AABB max.x");
 
@@ -176,15 +301,186 @@ static void test_phase3_geometry_and_aabb(void) {
   TEST_ASSERT(primitive_contains_point(c, inside), "Circle contains point");
   TEST_ASSERT(!primitive_contains_point(c, outside), "Circle outside point");
 
-  // Translation
+  // Translation of Circle
   primitive_translate(c, 10.0, -5.0);
   TEST_ASSERT(c->is_aabb_dirty, "Translate sets is_aabb_dirty");
   primitive_update_aabb(c);
+  TEST_ASSERT(!c->is_aabb_dirty, "update_aabb clears is_aabb_dirty");
   TEST_ASSERT_DOUBLE_NEAR(60.0, c->geom.circle.center.x, 0.001,
                           "Translated center x");
   TEST_ASSERT_DOUBLE_NEAR(50.0, c->aabb.min.x, 0.001,
                           "Updated AABB after translate");
 
+  // Scale of Circle around center
+  primitive_scale(c, 2.0);
+  TEST_ASSERT(c->is_aabb_dirty, "Scale sets is_aabb_dirty on circle");
+  primitive_update_aabb(c);
+  TEST_ASSERT_DOUBLE_NEAR(60.0, c->geom.circle.center.x, 0.001,
+                          "Center remains unchanged on circle scale");
+  TEST_ASSERT_DOUBLE_NEAR(20.0, c->geom.circle.radius, 0.001,
+                          "Circle radius scaled by 2.0");
+  TEST_ASSERT_DOUBLE_NEAR(40.0, c->aabb.min.x, 0.001,
+                          "Scaled circle AABB min.x");
+
+  // Scale invalid factor rejection
+  primitive_scale(c, 0.0);
+  TEST_ASSERT_DOUBLE_NEAR(
+      20.0, c->geom.circle.radius, 0.001,
+      "Scale rejects factor == 0.0 without changing radius");
+  primitive_scale(c, -1.0);
+  TEST_ASSERT_DOUBLE_NEAR(20.0, c->geom.circle.radius, 0.001,
+                          "Scale rejects factor < 0.0 without changing radius");
+  primitive_scale(c, NAN);
+  TEST_ASSERT_DOUBLE_NEAR(
+      20.0, c->geom.circle.radius, 0.001,
+      "Scale rejects factor == NAN without changing radius");
+
+  // --- Segment: Tolerance, Containment and Reversed Endpoints ---
+  TEST_ASSERT_DOUBLE_NEAR(48.0, segment->aabb.min.y, 0.001,
+                          "Segment Tolerance on min y");
+  TEST_ASSERT_DOUBLE_NEAR(52.0, segment->aabb.max.y, 0.001,
+                          "Segment Tolerance on max y");
+
+  TEST_ASSERT(primitive_contains_point(segment, midpoint_segment),
+              "Point inside segment tolerance returns true");
+  TEST_ASSERT(!primitive_contains_point(segment, wrong_segment),
+              "Point outside segment tolerance returns false");
+
+  // Segment diagonal with reversed endpoints (p1.x > p2.x && p1.y > p2.y)
+  Point rev_p1 = {50.0, 40.0}, rev_p2 = {10.0, 10.0};
+  Primitive *seg_rev =
+      primitive_create_segment(6, rev_p1, rev_p2, green, 1.0, 1);
+  TEST_ASSERT_NOT_NULL(seg_rev, "Reversed segment allocated");
+  if (seg_rev) {
+    TEST_ASSERT_DOUBLE_NEAR(8.0, seg_rev->aabb.min.x, 0.001,
+                            "Reversed segment AABB min.x includes tolerance");
+    TEST_ASSERT_DOUBLE_NEAR(8.0, seg_rev->aabb.min.y, 0.001,
+                            "Reversed segment AABB min.y includes tolerance");
+    TEST_ASSERT_DOUBLE_NEAR(42.0, seg_rev->aabb.max.x, 0.001,
+                            "Reversed segment AABB max.x includes tolerance");
+    TEST_ASSERT_DOUBLE_NEAR(42.0, seg_rev->aabb.max.y, 0.001,
+                            "Reversed segment AABB max.y includes tolerance");
+
+    // Segment translation
+    primitive_translate(seg_rev, 10.0, 5.0);
+    primitive_update_aabb(seg_rev);
+    TEST_ASSERT_DOUBLE_NEAR(60.0, seg_rev->geom.segment.p1.x, 0.001,
+                            "Reversed segment p1.x translated");
+    TEST_ASSERT_DOUBLE_NEAR(20.0, seg_rev->geom.segment.p2.x, 0.001,
+                            "Reversed segment p2.x translated");
+
+    // Segment scale around midpoint: P1:{60,45}, P2:{20,15} -> Midpoint:{40,30}
+    primitive_scale(seg_rev, 2.0);
+    primitive_update_aabb(seg_rev);
+    TEST_ASSERT_DOUBLE_NEAR(80.0, seg_rev->geom.segment.p1.x, 0.001,
+                            "Segment p1.x scaled around midpoint");
+    TEST_ASSERT_DOUBLE_NEAR(0.0, seg_rev->geom.segment.p2.x, 0.001,
+                            "Segment p2.x scaled around midpoint");
+    primitive_destroy(seg_rev);
+  }
+
+  // --- Rectangle: Scaling, Containment and Boundary Limits ---
+  primitive_scale(rectangle, 2.0);
+  TEST_ASSERT_DOUBLE_NEAR(top_left.x, rectangle->geom.rectangle.top_left.x,
+                          0.001, "Top left.x stays fixed on scale");
+  TEST_ASSERT_DOUBLE_NEAR(top_left.y, rectangle->geom.rectangle.top_left.y,
+                          0.001, "Top left.y stays fixed on scale");
+  TEST_ASSERT_DOUBLE_NEAR(40.0, rectangle->geom.rectangle.width, 0.001,
+                          "Width multiplied by 2.0");
+  TEST_ASSERT_DOUBLE_NEAR(10.0, rectangle->geom.rectangle.height, 0.001,
+                          "Height multiplied by 2.0");
+
+  primitive_scale(rectangle, 0.5);
+  TEST_ASSERT_DOUBLE_NEAR(20.0, rectangle->geom.rectangle.width, 0.001,
+                          "Width scaled back to 20.0");
+  TEST_ASSERT_DOUBLE_NEAR(5.0, rectangle->geom.rectangle.height, 0.001,
+                          "Height scaled back to 5.0");
+
+  // Inclusive borders on non-square rectangle (top_left: 10,10; W=20, H=5 ->
+  // bounds [10,30]x[10,15])
+  Point r_inside = {20.0, 12.0};
+  Point r_top_edge = {20.0, 10.0};
+  Point r_bottom_edge = {20.0, 15.0};
+  Point r_left_edge = {10.0, 12.0};
+  Point r_right_edge = {30.0, 12.0};
+  Point r_out_x = {30.001, 12.0};
+  Point r_out_y = {20.0, 15.001};
+  TEST_ASSERT(primitive_contains_point(rectangle, r_inside),
+              "Point inside rectangle");
+  TEST_ASSERT(primitive_contains_point(rectangle, r_top_edge),
+              "Point on top border");
+  TEST_ASSERT(primitive_contains_point(rectangle, r_bottom_edge),
+              "Point on bottom border");
+  TEST_ASSERT(primitive_contains_point(rectangle, r_left_edge),
+              "Point on left border");
+  TEST_ASSERT(primitive_contains_point(rectangle, r_right_edge),
+              "Point on right border");
+  TEST_ASSERT(!primitive_contains_point(rectangle, r_out_x),
+              "Point outside rectangle X");
+  TEST_ASSERT(!primitive_contains_point(rectangle, r_out_y),
+              "Point outside rectangle Y");
+
+  // --- Polygon: Empty, Single Vertex, Inverted Box and Concave Geometry ---
+  primitive_update_aabb(poly_empty);
+  TEST_ASSERT_DOUBLE_NEAR(0.0, poly_empty->aabb.min.x, 0.001,
+                          "Empty poly min.x is 0 (inverted box)");
+  TEST_ASSERT_DOUBLE_NEAR(-1.0, poly_empty->aabb.max.x, 0.001,
+                          "Empty poly max.x is -1 (inverted box)");
+
+  Point p_single = {50.0, 50.0};
+  polygon_add_vertex(poly_one, p_single);
+  Point click_pt = {50.0, 50.0};
+  TEST_ASSERT(!primitive_contains_point(poly_empty, click_pt),
+              "Empty poly cannot contain points");
+  TEST_ASSERT(!primitive_contains_point(poly_one, click_pt),
+              "1-vertex poly cannot contain points");
+
+  // Concave 'L' polygon: (0,0) -> (30,0) -> (30,10) -> (10,10) -> (10,30) ->
+  // (0,30)
+  Primitive *poly_concave = primitive_create_polygon(7, green, 1.0, 1);
+  TEST_ASSERT_NOT_NULL(poly_concave, "Concave polygon allocated");
+  if (poly_concave) {
+    Point l_pts[] = {{0.0, 0.0},   {30.0, 0.0},  {30.0, 10.0},
+                     {10.0, 10.0}, {10.0, 30.0}, {0.0, 30.0}};
+    for (size_t i = 0; i < 6; i++) {
+      polygon_add_vertex(poly_concave, l_pts[i]);
+    }
+
+    primitive_update_aabb(poly_concave);
+    TEST_ASSERT_DOUBLE_NEAR(0.0, poly_concave->aabb.min.x, 0.001,
+                            "L-poly AABB min.x");
+    TEST_ASSERT_DOUBLE_NEAR(30.0, poly_concave->aabb.max.x, 0.001,
+                            "L-poly AABB max.x");
+
+    Point pt_base = {5.0, 5.0};     // Inside
+    Point pt_arm = {5.0, 20.0};     // Inside
+    Point pt_cavity = {20.0, 20.0}; // In AABB, but OUTSIDE concave polygon
+    Point pt_out = {40.0, 40.0};    // Outside AABB
+
+    TEST_ASSERT(primitive_contains_point(poly_concave, pt_base),
+                "Point inside concave poly base");
+    TEST_ASSERT(primitive_contains_point(poly_concave, pt_arm),
+                "Point inside concave poly arm");
+    TEST_ASSERT(!primitive_contains_point(poly_concave, pt_cavity),
+                "Point inside AABB cavity of concave poly returns false");
+    TEST_ASSERT(!primitive_contains_point(poly_concave, pt_out),
+                "Point strictly outside concave poly returns false");
+
+    // Translation of polygon
+    primitive_translate(poly_concave, 10.0, 10.0);
+    primitive_update_aabb(poly_concave);
+    TEST_ASSERT_DOUBLE_NEAR(10.0, poly_concave->aabb.min.x, 0.001,
+                            "Translated polygon AABB min.x");
+    TEST_ASSERT_DOUBLE_NEAR(40.0, poly_concave->aabb.max.x, 0.001,
+                            "Translated polygon AABB max.x");
+
+    primitive_destroy(poly_concave);
+  }
+
+  primitive_destroy(rectangle);
+  primitive_destroy(poly_empty);
+  primitive_destroy(poly_one);
+  primitive_destroy(segment);
   primitive_destroy(c);
 }
 
@@ -196,19 +492,19 @@ static void test_phase4_scene_collection(void) {
   printf("\n--- Running Phase 4 Tests: VectorScene Collection ---\n");
 
   Color bg = {255, 255, 255};
-  VectorScene* scene = vector_scene_create(800, 600, bg);
+  VectorScene *scene = vector_scene_create(800, 600, bg);
   TEST_ASSERT_NOT_NULL(scene, "Scene creation");
   TEST_ASSERT_INT_EQ(800, vector_scene_get_width(scene), "Scene width");
 
   Color red = {255, 0, 0};
   Point center = {100.0, 100.0};
-  Primitive* c1 = primitive_create_circle(-1, center, 20.0, red, 1.0, 5);
+  Primitive *c1 = primitive_create_circle(-1, center, 20.0, red, 1.0, 5);
 
   int id1 = vector_scene_add_primitive(scene, c1);
   TEST_ASSERT(id1 >= 0, "Scene Add Primitive auto-assigns valid ID");
   TEST_ASSERT_SIZE_EQ(1, vector_scene_get_count(scene), "Scene count == 1");
 
-  Primitive* found = vector_scene_get_primitive_by_id(scene, id1);
+  Primitive *found = vector_scene_get_primitive_by_id(scene, id1);
   TEST_ASSERT_NOT_NULL(found, "Find primitive by ID");
 
   TEST_ASSERT(vector_scene_remove_primitive(scene, id1),
@@ -226,14 +522,14 @@ static void test_phase5_sorting_picking_render(void) {
   printf("\n--- Running Phase 5 Tests: Sorting, Picking & Render ---\n");
 
   Color bg = {255, 255, 255};
-  VectorScene* scene = vector_scene_create(200, 200, bg);
+  VectorScene *scene = vector_scene_create(200, 200, bg);
 
   Color c1_color = {255, 0, 0};
   Color c2_color = {0, 255, 0};
   Point center = {100.0, 100.0};
 
-  Primitive* p1 = primitive_create_circle(1, center, 40.0, c1_color, 1.0, 10);
-  Primitive* p2 = primitive_create_circle(2, center, 20.0, c2_color, 1.0, 20);
+  Primitive *p1 = primitive_create_circle(1, center, 40.0, c1_color, 1.0, 10);
+  Primitive *p2 = primitive_create_circle(2, center, 20.0, c2_color, 1.0, 20);
 
   vector_scene_add_primitive(scene, p1);
   vector_scene_add_primitive(scene, p2);
@@ -241,7 +537,7 @@ static void test_phase5_sorting_picking_render(void) {
   // Pick top primitive
   PickStats pick_stats = {0, 0};
   Point test_pt = {100.0, 100.0};
-  Primitive* top =
+  Primitive *top =
       vector_scene_pick_top_primitive(scene, test_pt, true, &pick_stats);
   TEST_ASSERT_NOT_NULL(top, "Top primitive found");
   if (top) {
@@ -265,7 +561,7 @@ static void test_phase5_sorting_picking_render(void) {
 // MAIN TEST RUNNER
 // ============================================================================
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
   int phase = 0;
   if (argc > 1) {
     phase = atoi(argv[1]);
