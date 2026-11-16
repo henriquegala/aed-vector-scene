@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <string.h> 
 
 #include "primitive.h"
 #include "vector_scene.h"
@@ -278,31 +279,184 @@ static void benchmark_case(int n, int m, bool dense, FILE* csv) {
   vector_scene_destroy(scene);
 }
 
-int main(void) {
+// ============================================================================
+// BENCHMARK DE ORDENACAO POR PROFUNDIDADE (INSERTION SORT vs. MERGE SORT)
+// ============================================================================
+
+typedef enum {
+  DIST_SORTED = 0,
+  DIST_REVERSE = 1,
+  DIST_RANDOM = 2
+} ZDistribution;
+
+static const char* dist_name(ZDistribution dist) {
+  switch (dist) {
+    case DIST_SORTED:
+      return "ordenada";
+    case DIST_REVERSE:
+      return "inversa";
+    case DIST_RANDOM:
+      return "aleatoria";
+  }
+  return "desconhecida";
+}
+
+static VectorScene* generate_sort_scene(int n, ZDistribution dist) {
+  Color bg = {255, 255, 255};
+  Color col = {0, 120, 200};
+  VectorScene* scene = vector_scene_create(1000, 1000, bg);
+  if (scene == NULL) {
+    return NULL;
+  }
+
+  for (int i = 0; i < n; i++) {
+    int z = 0;
+    if (dist == DIST_SORTED) {
+      z = i;
+    } else if (dist == DIST_REVERSE) {
+      z = n - 1 - i;
+    } else {
+      z = rand();
+    }
+
+    Primitive* p = primitive_create_circle(-1, (Point){100.0, 100.0}, 10.0,
+                                           col, 1.0, z);
+    if (p == NULL || vector_scene_add_primitive(scene, p) < 0) {
+      primitive_destroy(p);
+      vector_scene_destroy(scene);
+      return NULL;
+    }
+  }
+  return scene;
+}
+
+static void verify_sorted(const VectorScene* scene) {
+  size_t count = vector_scene_get_count(scene);
+  for (size_t i = 1; i < count; i++) {
+    int prev_z =
+        primitive_get_z_index(vector_scene_get_primitive_by_index(scene, i - 1));
+    int curr_z =
+        primitive_get_z_index(vector_scene_get_primitive_by_index(scene, i));
+    assert(prev_z <= curr_z);
+  }
+}
+
+static void run_sort_algorithm(int n, ZDistribution dist, bool use_fast,
+                               double* out_median_s, SortStats* out_stats) {
+  double times[TIMING_REPS];
+  SortStats ref_stats = {0, 0};
+
+  for (int r = 0; r < TIMING_REPS; r++) {
+    srand((unsigned int)(BENCH_SEED + n + (int)dist * 1000000));
+    VectorScene* scene = generate_sort_scene(n, dist);
+    if (scene == NULL) {
+      printf("Erro de alocacao na ordenacao para N = %d\n", n);
+      *out_median_s = 0.0;
+      out_stats->comparisons = 0;
+      out_stats->swaps = 0;
+      return;
+    }
+
+    SortStats st = {0, 0};
+    clock_t t0 = clock();
+    vector_scene_sort_by_z(scene, use_fast, &st);
+    clock_t t1 = clock();
+
+    if (r == 0) {
+      verify_sorted(scene);
+      ref_stats = st;
+    } else {
+      assert(st.comparisons == ref_stats.comparisons);
+      assert(st.swaps == ref_stats.swaps);
+    }
+
+    times[r] = (double)(t1 - t0) / (double)CLOCKS_PER_SEC;
+    vector_scene_destroy(scene);
+  }
+
+  *out_median_s = median_of(times, TIMING_REPS);
+  *out_stats = ref_stats;
+}
+
+static void benchmark_sort_case(int n, ZDistribution dist, FILE* csv) {
+  double t_ins = 0.0;
+  double t_mrg = 0.0;
+  SortStats s_ins = {0, 0};
+  SortStats s_mrg = {0, 0};
+
+  run_sort_algorithm(n, dist, false, &t_ins, &s_ins);
+  run_sort_algorithm(n, dist, true, &t_mrg, &s_mrg);
+
+  double speedup = (t_mrg > 0.0) ? (t_ins / t_mrg) : 0.0;
+  const char* label = dist_name(dist);
+
+  printf("%-7d | %-9s | InsCmp: %11lu | InsSwp: %11lu | Tins: %.5fs | "
+         "MrgCmp: %8lu | MrgSwp: %9lu | Tmrg: %.5fs | Speedup: %.2fx\n",
+         n, label, s_ins.comparisons, s_ins.swaps, t_ins, s_mrg.comparisons,
+         s_mrg.swaps, t_mrg, speedup);
+
+  if (csv != NULL) {
+    fprintf(csv, "%d,%s,%lu,%lu,%.6f,%lu,%lu,%.6f,%.2f\n", n, label,
+            s_ins.comparisons, s_ins.swaps, t_ins, s_mrg.comparisons,
+            s_mrg.swaps, t_mrg, speedup);
+  }
+}
+
+int main(int argc, char** argv) {
   const int ns[] = {100, 500, 1000, 5000, 10000, 50000, 100000};
   const int num_ns = (int)(sizeof(ns) / sizeof(ns[0]));
 
-  FILE* csv = fopen("picking_results.csv", "w");
-  if (csv != NULL) {
-    fprintf(csv,
-            "N,M,densidade,aabb_tests_clique,exact_dir_clique,exact_opt_clique,"
-            "racio_exact,taxa_acertos_pct,tempo_dir_s,tempo_opt_s,speedup\n");
-  }
+  bool run_pick = (argc < 2 || strcmp(argv[1], "picking") == 0);
+  bool run_sort = (argc < 2 || strcmp(argv[1], "sorting") == 0);
 
-  printf("=== Benchmark Picking (M = %d cliques, Mediana de %d execucoes) ===\n\n",
-         NUM_CLICKS, TIMING_REPS);
-
-  for (int d = 0; d < 2; d++) {
-    bool dense = (d == 1);
-    for (int i = 0; i < num_ns; i++) {
-      benchmark_case(ns[i], NUM_CLICKS, dense, csv);
+  if (run_pick) {
+    FILE* csv_pick = fopen("picking_results.csv", "w");
+    if (csv_pick != NULL) {
+      fprintf(csv_pick,
+              "N,M,densidade,aabb_tests_clique,exact_dir_clique,"
+              "exact_opt_clique,racio_exact,taxa_acertos_pct,tempo_dir_s,"
+              "tempo_opt_s,speedup\n");
     }
-    printf("\n");
+
+    printf("=== Benchmark Picking (M = %d cliques, Mediana de %d execucoes) ===\n\n",
+           NUM_CLICKS, TIMING_REPS);
+
+    for (int d = 0; d < 2; d++) {
+      bool dense = (d == 1);
+      for (int i = 0; i < num_ns; i++) {
+        benchmark_case(ns[i], NUM_CLICKS, dense, csv_pick);
+      }
+      printf("\n");
+    }
+
+    if (csv_pick != NULL) {
+      fclose(csv_pick);
+      printf("Resultados guardados em 'picking_results.csv'.\n\n");
+    }
   }
 
-  if (csv != NULL) {
-    fclose(csv);
-    printf("Resultados guardados em 'picking_results.csv'.\n");
+  if (run_sort) {
+    FILE* csv_sort = fopen("sorting_results.csv", "w");
+    if (csv_sort != NULL) {
+      fprintf(csv_sort,
+              "N,distribuicao,ins_comparisons,ins_swaps,tempo_ins_s,"
+              "mrg_comparisons,mrg_swaps,tempo_mrg_s,speedup\n");
+    }
+
+    printf("=== Benchmark Ordenacao (Mediana de %d execucoes) ===\n\n",
+           TIMING_REPS);
+
+    for (int d = 0; d < 3; d++) {
+      for (int i = 0; i < num_ns; i++) {
+        benchmark_sort_case(ns[i], (ZDistribution)d, csv_sort);
+      }
+      printf("\n");
+    }
+
+    if (csv_sort != NULL) {
+      fclose(csv_sort);
+      printf("Resultados guardados em 'sorting_results.csv'.\n");
+    }
   }
 
   return EXIT_SUCCESS;
