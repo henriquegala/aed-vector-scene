@@ -503,7 +503,7 @@ bool vector_scene_render(const VectorScene* scene, const char* output_filename) 
 uint8_t* buffer = malloc(scene->width * scene->height * 3);
 
 if(buffer != NULL){
-  for(size_t i = 0; i < scene->width * scene->height; i++){
+  for(size_t i = 0; i < (size_t)scene->width * (size_t)scene->height; i++){
     buffer[i*3] = scene->bg_color.r;
     buffer[i*3+1] = scene->bg_color.g;
     buffer[i*3+2] = scene->bg_color.b;
