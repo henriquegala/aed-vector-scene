@@ -78,7 +78,7 @@ gcc -Wall -Wextra -Wpedantic -std=c17 -O2 render.c primitive.c vector_scene.c -o
 
 ## Composição Artística
 
-![Composição Artística - Pikachu Noturno](art/art_group_XX_YY.png)
+![Composição Artística - Pikachu Noturno](art/art_group_131898_132163.ppm)
 
 Cena vetorial original (`600x500` px) definida em `art/art_group_XX_YY.vsc` com **39 primitivas** (`17 CIRC`, `1 RECT`, `13 POLY` com 3 a 7 vértices, `8 SEG`), camadas `z_index` de `1` a `25` e múltiplos níveis de transparência (*Alpha Blending*).
 
