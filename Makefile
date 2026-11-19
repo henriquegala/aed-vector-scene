@@ -21,7 +21,12 @@ BENCH_SRC = bench.c primitive.c vector_scene.c
 BENCH_OBJ = $(BENCH_SRC:.c=.o)
 BENCH_TARGET = bench
 
-all: $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET)
+# Render VSC application target
+RENDER_SRC = render_vsc.c primitive.c vector_scene.c
+RENDER_OBJ = $(RENDER_SRC:.c=.o)
+RENDER_TARGET = render_vsc
+
+all: $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) $(RENDER_TARGET)
 
 $(TEST_TARGET): $(TEST_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
@@ -30,6 +35,9 @@ $(DEMO_TARGET): $(DEMO_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 $(BENCH_TARGET): $(BENCH_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+$(RENDER_TARGET): $(RENDER_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 %.o: %.c
@@ -63,6 +71,6 @@ memcheck: $(TEST_TARGET)
 	valgrind --leak-check=full --show-leak-kinds=all ./$(TEST_TARGET)
 
 clean:
-	rm -f *.o $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) test_render.ppm created_scene.vsc created_scene.ppm modified_scene.vsc modified_scene.ppm picking_results.csv
+	rm -f *.o $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) $(RENDER_TARGET) test_render.ppm created_scene.vsc created_scene.ppm modified_scene.vsc modified_scene.ppm picking_results.csv
 
 .PHONY: all test test-fase1 test-fase2 test-fase3 test-fase4 test-fase5 demo bench memcheck clean
