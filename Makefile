@@ -30,10 +30,54 @@ RENDER_TARGET = render_vsc
 ART_VSC = art_group_131898_132163.vsc
 ART_PPM = art_group_131898_132163.ppm
 
-all: $(TEST_TARGET)$(DEMO_TARGET) $(BENCH_TARGET)$(RENDER_TARGET)
+all: $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) $(RENDER_TARGET)
 
-$(TEST_TARGET): $(TEST_OBJ)$(CC) $(CFLAGS) -o$@ $^$(LDFLAGS)
+$(TEST_TARGET): $(TEST_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-$(DEMO_TARGET): $(DEMO_OBJ)$(CC) $(CFLAGS) -o$@ $^$(LDFLAGS)
+$(DEMO_TARGET): $(DEMO_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-$(BENCH_TARGET):$(BENCH_OBJ)
+$(BENCH_TARGET): $(BENCH_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+$(RENDER_TARGET): $(RENDER_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+test: $(TEST_TARGET)
+	./$(TEST_TARGET)
+
+test-fase1: $(TEST_TARGET)
+	./$(TEST_TARGET) 1
+
+test-fase2: $(TEST_TARGET)
+	./$(TEST_TARGET) 2
+
+test-fase3: $(TEST_TARGET)
+	./$(TEST_TARGET) 3
+
+test-fase4: $(TEST_TARGET)
+	./$(TEST_TARGET) 4
+
+test-fase5: $(TEST_TARGET)
+	./$(TEST_TARGET) 5
+
+demo: $(DEMO_TARGET)
+	./$(DEMO_TARGET)
+
+run-bench: $(BENCH_TARGET)
+	./$(BENCH_TARGET)
+
+render: $(RENDER_TARGET)
+	./$(RENDER_TARGET) $(ART_VSC) $(ART_PPM)
+
+memcheck: $(TEST_TARGET)
+	valgrind --leak-check=full --show-leak-kinds=all ./$(TEST_TARGET)
+
+clean:
+	rm -f *.o $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) $(RENDER_TARGET) test_render.ppm created_scene.vsc created_scene.ppm modified_scene.vsc modified_scene.ppm picking_results.csv $(ART_PPM)
+
+.PHONY: all test test-fase1 test-fase2 test-fase3 test-fase4 test-fase5 demo run-bench render memcheck clean
