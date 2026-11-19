@@ -78,6 +78,6 @@ memcheck: $(TEST_TARGET)
 	valgrind --leak-check=full --show-leak-kinds=all ./$(TEST_TARGET)
 
 clean:
-	rm -f *.o $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) $(RENDER_TARGET) test_render.ppm created_scene.vsc created_scene.ppm modified_scene.vsc modified_scene.ppm *_results.csv $(ART_PPM)
+	rm -f *.o $(TEST_TARGET) $(DEMO_TARGET) $(BENCH_TARGET) $(RENDER_TARGET) test_render.ppm created_scene.vsc created_scene.ppm modified_scene.vsc modified_scene.ppm *_results.csv
 
 .PHONY: all test test-fase1 test-fase2 test-fase3 test-fase4 test-fase5 demo run-bench render memcheck clean
