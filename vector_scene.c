@@ -1,9 +1,29 @@
 /**
  * @file vector_scene.c
- * @brief Implementation skeleton of the VectorScene ADT (2D Vector Scene)
+ * @brief Implementation of the VectorScene ADT (2D Vector Scene)
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
+ *
+ * @details
+ *
+ * 1. Opaque ADT & Dynamic Pointer Array:
+ *    The concrete `struct _VectorScene` layout is hidden from `vector_scene.h`
+ *    to enforce encapsulation. Scene primitives are stored in a contiguous,
+ *    dynamically resized array of `Primitive *` pointers that doubles in
+ *    capacity on overflow.
+ *
+ * 2. Lazy Z-Order Tracking (`is_sorted`):
+ *    Maintains an `is_sorted` invariant indicating whether primitives are
+ *    ordered by ascending `z_index`. Out-of-order insertions or `z_index`
+ *    mutations invalidate the flag, allowing sorted picking to exit early
+ *    while preserving correct tie-breaking on unsorted scenes.
+ *
+ * 3. Two-Phase Picking & Alpha-Blended Rasterization:
+ *    Spatial picking scans top-to-bottom with optional AABB broad-phase
+ *    culling prior to exact narrow-phase containment testing. Rasterization
+ *    sorts a temporary copy when unsorted, clips each primitive's AABB to
+ *    canvas bounds, and composites pixel centers using alpha blending.
  */
 
 /**
@@ -41,6 +61,13 @@ struct _VectorScene {
   bool is_sorted; /**< True if primitives are sorted by ascending z_index */
 };
 
+/**
+ * @details
+ *
+ * INITIAL_SCENE_CAPACITY (8):
+ * Initial power-of-two allocation for the primitive pointer array, avoiding
+ * immediate heap reallocations for small scenes while keeping overhead low.
+ */
 #define INITIAL_SCENE_CAPACITY 8
 
 // ============================================================================
@@ -128,6 +155,11 @@ Primitive *vector_scene_get_primitive_by_id(const VectorScene *scene, int id) {
 // SCENE LIFECYCLE
 // ============================================================================
 
+/**
+ * @brief Allocates and initializes a VectorScene with strictly positive canvas
+ * dimensions and INITIAL_SCENE_CAPACITY pointer slots. Frees partial
+ * allocations and returns NULL on invalid dimensions or allocation failure.
+ */
 VectorScene *vector_scene_create(int width, int height, Color bg_color) {
   if (width <= 0 || height <= 0) {
     return NULL;
@@ -154,6 +186,11 @@ VectorScene *vector_scene_create(int width, int height, Color bg_color) {
   return scene;
 }
 
+/**
+ * @brief Safely frees a VectorScene and all owned Primitive instances.
+ * Handles NULL inputs gracefully and deallocates the internal pointer array
+ * before freeing the scene structure itself.
+ */
 void vector_scene_destroy(VectorScene *scene) {
   if (!scene) {
     return;
@@ -172,13 +209,18 @@ void vector_scene_destroy(VectorScene *scene) {
 // COLLECTION MANAGEMENT
 // ============================================================================
 
+/**
+ * @brief Appends a primitive to the scene, doubling array capacity on overflow
+ * and assigning a unique non-negative ID if p->id < 0. Ensures the primitive's
+ * AABB is synchronized and invalidates is_sorted if inserted out of z-order.
+ */
 int vector_scene_add_primitive(VectorScene *scene, Primitive *p) {
   if (!scene || !p) {
     return -1;
   }
 
-  // Calculations made with temp var to prevent return null
-  // due to lack of memory in realloc
+  // Assign to temp first so that if realloc fails (returns NULL), the
+  // original primitives pointer is preserved, preventing a memory leak.
   if (scene->count == scene->capacity) {
     size_t temp_size = scene->capacity * 2;
     Primitive **temp =
@@ -191,6 +233,7 @@ int vector_scene_add_primitive(VectorScene *scene, Primitive *p) {
     }
   }
 
+  // Advance next_auto_id past any existing IDs to guarantee uniqueness.
   if (p->id < 0) {
     while (vector_scene_get_primitive_by_id(scene, scene->next_auto_id) !=
            NULL) {
@@ -215,6 +258,11 @@ int vector_scene_add_primitive(VectorScene *scene, Primitive *p) {
   return p->id;
 }
 
+/**
+ * @brief Removes and destroys the primitive matching id, shifting subsequent
+ * pointers left to preserve relative order. Restores is_sorted when fewer than
+ * two primitives remain; returns false on invalid inputs or missing ID.
+ */
 bool vector_scene_remove_primitive(VectorScene *scene, int id) {
   if (!scene || id < 0) {
     return false;
@@ -225,12 +273,14 @@ bool vector_scene_remove_primitive(VectorScene *scene, int id) {
       scene->count--;
       primitive_destroy(scene->primitives[i]);
 
+      // Shift trailing elements left to keep relative draw/z-order intact.
       for (size_t j = i; j < scene->count; j++) {
         scene->primitives[j] = scene->primitives[j + 1];
       }
 
-      if (scene->count < 2) scene->is_sorted = true;
-      
+      if (scene->count < 2)
+        scene->is_sorted = true;
+
       return true;
     }
   }
@@ -241,6 +291,11 @@ bool vector_scene_remove_primitive(VectorScene *scene, int id) {
 // MANIPULATION AND TRANSFORMATIONS
 // ============================================================================
 
+/**
+ * @brief Translates the primitive identified by id by (dx, dy), invalidating
+ * its cached AABB via primitive_translate. Returns false if scene is NULL or
+ * the ID is not found.
+ */
 bool vector_scene_translate_primitive(VectorScene *scene, int id, double dx,
                                       double dy) {
   if (!scene) {
@@ -255,6 +310,11 @@ bool vector_scene_translate_primitive(VectorScene *scene, int id, double dx,
   return false;
 }
 
+/**
+ * @brief Updates the z_index of the primitive identified by id and invalidates
+ * is_sorted when the scene contains multiple primitives. Returns false if
+ * scene is NULL or the ID is not found.
+ */
 bool vector_scene_set_z_index(VectorScene *scene, int id, int new_z_index) {
   if (!scene) {
     return false;
@@ -276,15 +336,9 @@ bool vector_scene_set_z_index(VectorScene *scene, int id, int new_z_index) {
 // ============================================================================
 
 /**
- * @brief Sorts an array of primitives by z_index using O(N^2) Insertion Sort.
- *
- * Iterative in-place sorting algorithm. Iterates through the primitive array
- * and inserts each element into its correct sorted position based on z_index.
- * Increments comparison and swap/move metrics in the SortStats structure.
- *
- * @param arr Array of Primitive pointers to sort.
- * @param count Number of elements in the array.
- * @param stats Pointer to SortStats structure to record performance metrics.
+ * @brief Sorts an array of primitive pointers in-place by ascending z_index
+ * using O(N^2) Insertion Sort, recording comparison and shift counts into
+ * stats when non-NULL.
  */
 static void insertion_sort_by_z(Primitive **arr, size_t count,
                                 SortStats *stats) {
@@ -315,18 +369,9 @@ static void insertion_sort_by_z(Primitive **arr, size_t count,
 }
 
 /**
- * @brief Merges two sorted subarrays of primitive pointers by z_index.
- *
- * Helper function for MergeSort that combines [left..mid] and [mid+1..right]
- * using a temporary pointer array. Increments comparisons and swaps/moves
- * counters in the SortStats structure.
- *
- * @param arr Array of Primitive pointers to merge.
- * @param temp_arr Auxiliary temporary array of Primitive pointers.
- * @param left Starting index of the first subarray.
- * @param mid Middle index separating the two subarrays.
- * @param right Ending index of the second subarray.
- * @param stats Pointer to SortStats structure to track metrics (can be NULL).
+ * @brief Stably merges two sorted subarrays [left..mid] and [mid+1..right] by
+ * ascending z_index using temp_arr, favoring the left subarray on ties and
+ * updating stats counters when non-NULL.
  */
 static void merge_by_z(Primitive **arr, Primitive **temp_arr, size_t left,
                        size_t mid, size_t right, SortStats *stats) {
@@ -375,17 +420,9 @@ static void merge_by_z(Primitive **arr, Primitive **temp_arr, size_t left,
 }
 
 /**
- * @brief Sorts a subarray of primitives by z_index using O(N log N)
- * MergeSort.
- *
- * Stable recursive Divide-and-Conquer algorithm. Splits the array in half,
- * recursively sorts both halves, and invokes merge_by_z() to merge them.
- *
- * @param arr Array of Primitive pointers to sort.
- * @param temp_arr Auxiliary temporary array allocated for merging.
- * @param left Starting index of the subarray to sort.
- * @param right Ending index of the subarray to sort.
- * @param stats Pointer to SortStats structure to record performance metrics.
+ * @brief Recursively sorts arr[left..right] by ascending z_index using stable
+ * O(N log N) MergeSort and auxiliary buffer temp_arr, forwarding metric
+ * tracking to stats when non-NULL.
  */
 static void merge_sort_by_z(Primitive **arr, Primitive **temp_arr, size_t left,
                             size_t right, SortStats *stats) {
@@ -402,6 +439,11 @@ static void merge_sort_by_z(Primitive **arr, Primitive **temp_arr, size_t left,
   merge_by_z(arr, temp_arr, left, mid, right, stats);
 }
 
+/**
+ * @brief Sorts scene primitives by ascending z_index using either Insertion
+ * Sort or MergeSort, resetting stats beforehand and setting is_sorted to true
+ * on completion. Preserves scene state if auxiliary allocation fails.
+ */
 void vector_scene_sort_by_z(VectorScene *scene, bool use_fast_sort,
                             SortStats *stats) {
   if (stats) {
@@ -434,6 +476,12 @@ void vector_scene_sort_by_z(VectorScene *scene, bool use_fast_sort,
   scene->is_sorted = true;
 }
 
+/**
+ * @brief Finds the topmost primitive containing pt by scanning backwards from
+ * the end of the array, enabling immediate return when is_sorted is true and
+ * optional AABB broad-phase culling when is_opt is enabled. Resets and records
+ * test counts in stats when non-NULL.
+ */
 Primitive *vector_scene_pick_top_primitive(const VectorScene *scene, Point pt,
                                            bool is_opt, PickStats *stats) {
   if (stats) {
@@ -452,8 +500,8 @@ Primitive *vector_scene_pick_top_primitive(const VectorScene *scene, Point pt,
     Primitive *p = scene->primitives[i];
     int p_z = primitive_get_z_index(p);
 
-    // Se desordenada e já encontrámos um candidato com z_index >= p_z,
-    // este objeto está atrás (empates favorecem o último no array).
+    // When unsorted, skip candidates with z_index <= best_z because later
+    // array indices win z-index ties (topmost draw order).
     if (!scene->is_sorted && best != NULL && p_z <= best_z) {
       continue;
     }
@@ -488,6 +536,12 @@ Primitive *vector_scene_pick_top_primitive(const VectorScene *scene, Point pt,
 // RENDERING / RASTERIZATION
 // ============================================================================
 
+/**
+ * @brief Rasterizes the scene back-to-front into an RGB framebuffer and writes
+ * the result to a binary PPM file. Sorts a temporary pointer copy if unsorted,
+ * skips fully transparent or off-screen primitives, clips iteration to AABB
+ * bounds, and blends pixel centers (+0.5) by alpha.
+ */
 bool vector_scene_render(const VectorScene *scene,
                          const char *output_filename) {
   if (!scene || !output_filename) {
@@ -509,6 +563,8 @@ bool vector_scene_render(const VectorScene *scene,
   Primitive **render_list = scene->primitives;
   Primitive **sorted_copy = NULL;
 
+  // Sort a temporary shallow copy when unsorted to keep const scene intact
+  // while preserving painter's algorithm draw order.
   if (!scene->is_sorted && scene->count >= 2) {
     sorted_copy = malloc(scene->count * sizeof(Primitive *));
     Primitive **temp_arr = malloc(scene->count * sizeof(Primitive *));
@@ -549,6 +605,7 @@ bool vector_scene_render(const VectorScene *scene,
 
     for (int y = y_min; y <= y_max; y++) {
       for (int x = x_min; x <= x_max; x++) {
+        // Sample at pixel center (+0.5) for symmetric rasterization.
         Point center = {(double)x + 0.5, (double)y + 0.5};
 
         if (primitive_contains_point(p, center)) {
@@ -704,34 +761,34 @@ VectorScene *vector_scene_load_text(const char *filename) {
           }
         }
       } else if (strcmp(tag, "POLY") == 0) {
-              size_t num_verts;
-              int offset = 0;
-              int read_header =
-                  sscanf(line, "POLY %d %d %d %d %d %lf %zu%n", &id, &z_index, &r,
-                        &g, &b, &alpha, &num_verts, &offset);
-              if (read_header == 7) {
-                Color color = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
-                Primitive *p = primitive_create_polygon(id, color, alpha, z_index);
-                if (p) {
-                  char *ptr = line + offset;
-                  bool poly_ok = true;
-                  for (size_t v = 0; v < num_verts; v++) {
-                    double vx, vy;
-                    int step = 0;
-                    if (sscanf(ptr, "%lf %lf%n", &vx, &vy, &step) == 2 &&
-                        polygon_add_vertex(p, (Point){vx, vy})) {
-                      ptr += step;
-                    } else {
-                      poly_ok = false;
-                      break;
-                    }
-                  }
-                  if (!poly_ok || vector_scene_add_primitive(scene, p) < 0) {
-                    primitive_destroy(p);
-                  }
-                }
+        size_t num_verts;
+        int offset = 0;
+        int read_header =
+            sscanf(line, "POLY %d %d %d %d %d %lf %zu%n", &id, &z_index, &r, &g,
+                   &b, &alpha, &num_verts, &offset);
+        if (read_header == 7) {
+          Color color = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
+          Primitive *p = primitive_create_polygon(id, color, alpha, z_index);
+          if (p) {
+            char *ptr = line + offset;
+            bool poly_ok = true;
+            for (size_t v = 0; v < num_verts; v++) {
+              double vx, vy;
+              int step = 0;
+              if (sscanf(ptr, "%lf %lf%n", &vx, &vy, &step) == 2 &&
+                  polygon_add_vertex(p, (Point){vx, vy})) {
+                ptr += step;
+              } else {
+                poly_ok = false;
+                break;
               }
             }
+            if (!poly_ok || vector_scene_add_primitive(scene, p) < 0) {
+              primitive_destroy(p);
+            }
+          }
+        }
+      }
     }
   }
 
