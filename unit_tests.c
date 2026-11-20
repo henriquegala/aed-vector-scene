@@ -511,7 +511,7 @@ static void test_phase4_scene_collection(void) {
               "Remove primitive by ID");
   TEST_ASSERT_SIZE_EQ(0, vector_scene_get_count(scene), "Scene count == 0");
 
-  // --- Testes complementares Fase 4 ---
+  // --- Complementary Phase 4 tests ---
   TEST_ASSERT_NULL(vector_scene_create(0, 100, bg), "Scene rejects width == 0");
   TEST_ASSERT_NULL(vector_scene_create(100, -5, bg),
                    "Scene rejects negative height");
@@ -520,7 +520,7 @@ static void test_phase4_scene_collection(void) {
   VectorScene *s4 = vector_scene_create(800, 600, bg);
   TEST_ASSERT_NOT_NULL(s4, "Scene s4 created");
 
-  // Politica de IDs: manual 0 seguido de auto (-1) nao deve colidir
+  // ID policy: auto ID (-1) must not collide with existing manual ID 0
   Primitive *manual0 = primitive_create_circle(0, center, 10.0, red, 1.0, 1);
   Primitive *auto_p = primitive_create_circle(-1, center, 15.0, red, 1.0, 2);
   int id_m = vector_scene_add_primitive(s4, manual0);
@@ -528,7 +528,7 @@ static void test_phase4_scene_collection(void) {
   TEST_ASSERT_INT_EQ(0, id_m, "Manual ID 0 preserved");
   TEST_ASSERT(id_a > 0, "Auto ID skips collision with manual ID 0");
 
-  // Translate e Set Z-Index (validos e inexistentes)
+  // Translate and set_z_index (valid and nonexistent IDs)
   TEST_ASSERT(vector_scene_translate_primitive(s4, id_m, 25.0, -10.0),
               "Translate primitive by ID succeeds");
   BoundingBox moved_box =
@@ -545,18 +545,18 @@ static void test_phase4_scene_collection(void) {
   TEST_ASSERT(!vector_scene_set_z_index(s4, 99999, 10),
               "Set z_index nonexistent ID fails");
 
-  // Expansao dinamica para 1000 primitivas + remocoes (inicio, meio, fim)
+  // Dynamic expansion to 1000 primitives + removals (head, middle, tail)
   bool stress_ok = true;
   for (int i = 0; i < 1000; i++) {
-    Primitive *extra = primitive_create_circle(
-        -1, (Point){(double)i, 50.0}, 5.0, red, 1.0, i);
+    Primitive *extra =
+        primitive_create_circle(-1, (Point){(double)i, 50.0}, 5.0, red, 1.0, i);
     if (vector_scene_add_primitive(s4, extra) < 0) {
       primitive_destroy(extra);
       stress_ok = false;
       break;
     }
   }
-TEST_ASSERT(stress_ok, "Add 1000 stress primitives succeeds");
+  TEST_ASSERT(stress_ok, "Add 1000 stress primitives succeeds");
   TEST_ASSERT_SIZE_EQ(1002, vector_scene_get_count(s4),
                       "Scene holds 1002 primitives");
 
@@ -569,7 +569,7 @@ TEST_ASSERT(stress_ok, "Add 1000 stress primitives succeeds");
   TEST_ASSERT_SIZE_EQ(999, vector_scene_get_count(s4),
                       "Count == 999 after 3 removals");
 
-  // Save & Load (.vsc) + protecao contra segunda linha SCENE
+  // Save & load (.vsc) round-trip
   TEST_ASSERT(vector_scene_save_text(s4, "test_scene_io.vsc"),
               "Save scene text succeeds");
   VectorScene *loaded = vector_scene_load_text("test_scene_io.vsc");
@@ -625,7 +625,7 @@ static void test_phase5_sorting_picking_render(void) {
   TEST_ASSERT(vector_scene_render(scene, "test_render.ppm"),
               "Render output file");
 
-  // --- Testes complementares Fase 5 (Edge cases, estabilidade, unsorted) ---
+  // --- Complementary Phase 5 tests (edge cases, stability, unsorted) ---
   VectorScene *empty_s = vector_scene_create(100, 100, bg);
   SortStats ss_empty = {99, 99};
   vector_scene_sort_by_z(empty_s, true, &ss_empty);
@@ -647,7 +647,7 @@ static void test_phase5_sorting_picking_render(void) {
   remove("test_empty_render.ppm");
   vector_scene_destroy(empty_s);
 
-  // Picking em cena DESORDENADA + apos set_z_index + modos opt/dir + stats NULL
+  // Picking on unsorted scene (opt vs direct, NULL stats) and after set_z_index
   VectorScene *s5 = vector_scene_create(300, 300, bg);
   Primitive *z10 =
       primitive_create_circle(1, (Point){100, 100}, 40, c1_color, 1.0, 10);
@@ -665,7 +665,7 @@ static void test_phase5_sorting_picking_render(void) {
   vector_scene_add_primitive(s5, z20);
   vector_scene_add_primitive(s5, off);
 
-  // Cena esta desordenada: [z=10, z=30, z=20, off(z=40)]
+  // Scene is unsorted: [z=10, z=30, z=20, off(z=40)]
   Primitive *pick_opt =
       vector_scene_pick_top_primitive(s5, (Point){100, 100}, true, NULL);
   Primitive *pick_dir =
@@ -675,7 +675,7 @@ static void test_phase5_sorting_picking_render(void) {
   TEST_ASSERT_INT_EQ(2, primitive_get_id(pick_dir),
                      "Direct pick on unsorted scene returns highest z (30)");
 
-  // Render nao deve mutar a ordem interna da cena const
+  // Render must not mutate the internal order of the const scene
   TEST_ASSERT(vector_scene_render(s5, "test_const_render.ppm"),
               "Render unsorted scene with off-canvas primitive succeeds");
   TEST_ASSERT_INT_EQ(
@@ -686,20 +686,21 @@ static void test_phase5_sorting_picking_render(void) {
       "Render preserves original order (index 1 still ID 2)");
   remove("test_const_render.ppm");
 
-  // Mudar z_index e voltar a testar picking sem ordenar
+  // Update z_index and test picking again without sorting
   vector_scene_set_z_index(s5, 1, 100);
   Primitive *after_z =
       vector_scene_pick_top_primitive(s5, (Point){100, 100}, true, NULL);
   TEST_ASSERT_INT_EQ(1, primitive_get_id(after_z),
                      "Pick reflects set_z_index without requiring sort");
 
-  // Insertion Sort (use_fast_sort == false) + estabilidade em z_index iguais
+  // Insertion Sort (use_fast_sort == false) + tie-breaking stability
   vector_scene_add_primitive(s5, invis); // z=50
-  vector_scene_set_z_index(s5, 1, 20);   // agora ha dois com z=20 (ID 1 e ID 3)
+  vector_scene_set_z_index(s5, 1,
+                           20); // two primitives now share z=20 (ID 1 and ID 3)
   SortStats ins_stats = {0, 0};
   vector_scene_sort_by_z(s5, false, &ins_stats);
   TEST_ASSERT(ins_stats.comparisons > 0, "Insertion sort counted comparisons");
-  // Ordem esperada: ID 1 (z=20), ID 3 (z=20), ID 2 (z=30), ID 4 (z=40), ID 5
+  // Expected order: ID 1 (z=20), ID 3 (z=20), ID 2 (z=30), ID 4 (z=40), ID 5
   // (z=50)
   TEST_ASSERT_INT_EQ(
       1, primitive_get_id(vector_scene_get_primitive_by_index(s5, 0)),

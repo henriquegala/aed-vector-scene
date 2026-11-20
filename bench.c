@@ -5,25 +5,6 @@
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
- *
- * @details
- *
- * 1. Two-Phase Spatial Picking Evaluation:
- *    Compares direct narrow-phase scanning (1-phase) against AABB-filtered
- *    picking (2-phase: broad-phase + narrow-phase) across both sparse scenes
- *    (scaled canvas, low overlap) and dense scenes (fixed 1000x1000 canvas,
- *    high AABB overlap).
- *
- * 2. Z-Index Sorting Complexity Analysis:
- *    Empirically contrasts O(N^2) Insertion Sort with O(N log N) MergeSort
- *    across sorted, reverse-sorted, and random z_index distributions,
- *    tracking both wall-clock execution time and exact comparison/swap counts.
- *
- * 3. Deterministic Reproducibility & Median Timing:
- *    Seeds the PRNG deterministically per configuration using `BENCH_SEED`
- *    offsets, validates functional equivalence outside timed loops, and
- *    computes the median over `TIMING_REPS` runs via Insertion Sort to mitigate
- *    OS scheduling jitter.
  */
 
 /**
@@ -44,41 +25,10 @@
 #include "primitive.h"
 #include "vector_scene.h"
 
-/**
- * @details
- *
- * BENCH_PI (3.14159265358979323846):
- * High-precision Pi constant used for angular vertex placement when generating
- * concave star polygons without relying on non-standard M_PI extensions.
- */
 #define BENCH_PI 3.14159265358979323846
-
-/**
- * @details
- *
- * BENCH_SEED (42):
- * Base PRNG seed used to derive deterministic per-case seeds, ensuring
- * reproducible scene layouts, click sequences, and sorting inputs.
- */
 #define BENCH_SEED 42
-
-/**
- * @details
- *
- * NUM_CLICKS (1000):
- * Fixed number of random spatial picking queries executed per scene
- * configuration to amortize per-query overhead and obtain stable averages.
- */
 #define NUM_CLICKS 1000
-
-/**
- * @details
- *
- * TIMING_REPS (5):
- * Number of independent timing repetitions per benchmark case. Taking the
- * median filters out transient OS scheduling spikes.
- */
-#define TIMING_REPS 5
+#define TIMING_REPS 5 // Odd count; median_of picks middle element
 
 // ============================================================================
 // RANDOM NUMBER GENERATION (LINUX-TESTED)
@@ -135,8 +85,7 @@ static double median_of(double values[], int count) {
 // ============================================================================
 
 /**
- * @brief Creates an 8-vertex concave star polygon centered at (cx, cy) with
- * alternating outer and inner radii. Returns NULL on allocation failure.
+ * @brief Builds an 8-vertex concave star polygon centered at (cx, cy).
  */
 static Primitive *create_star_polygon(double cx, double cy, double r_outer,
                                       double r_inner, Color color,
@@ -163,9 +112,7 @@ static Primitive *create_star_polygon(double cx, double cy, double r_outer,
 }
 
 /**
- * @brief Generates a randomized scene with n primitives in either sparse or
- * dense spatial configuration, sorting it by ascending z_index before
- * returning. Releases partial allocations and returns NULL on failure.
+ * @brief Generates a sorted scene with n primitives (sparse or dense layout).
  */
 static VectorScene *generate_scene(int n, bool dense, int *out_w, int *out_h) {
   int width = dense ? 1000 : (int)(100.0 * sqrt((double)n));
@@ -246,8 +193,7 @@ static VectorScene *generate_scene(int n, bool dense, int *out_w, int *out_h) {
 }
 
 /**
- * @brief Dynamically allocates and populates an array of m random query
- * points within the [0, width] x [0, height] bounds. Returns NULL on failure.
+ * @brief Generates m random query points within [0, width] x [0, height].
  */
 static Point *generate_clicks(int m, int width, int height) {
   Point *clicks = malloc((size_t)m * sizeof(Point));
@@ -266,10 +212,7 @@ static Point *generate_clicks(int m, int width, int height) {
 // ============================================================================
 
 /**
- * @brief Executes the picking benchmark for a single (n, m, dense)
- * configuration. Validates exact equivalence between direct and AABB-optimized
- * modes before separately timing TIMING_REPS runs of each strategy and
- * writing summary metrics to stdout and optional CSV output.
+ * @brief Validates picking equivalence, collects PickStats, and times both modes.
  */
 static void benchmark_case(int n, int m, bool dense, FILE *csv) {
   srand((unsigned int)(BENCH_SEED + n + (dense ? 1000000 : 0)));
@@ -405,8 +348,7 @@ static const char *dist_name(ZDistribution dist) {
 }
 
 /**
- * @brief Creates a scene populated with n uniform circles whose z_index values
- * follow the specified input distribution. Returns NULL on allocation failure.
+ * @brief Populates a scene with n circles under the requested z_index distribution.
  */
 static VectorScene *generate_sort_scene(int n, ZDistribution dist) {
   Color bg = {255, 255, 255};
@@ -453,10 +395,7 @@ static void verify_sorted(const VectorScene *scene) {
 }
 
 /**
- * @brief Benchmarks a sorting algorithm (Insertion Sort or MergeSort) over
- * TIMING_REPS fresh scene instances with identical PRNG seeding. Verifies
- * post-sort ordering on the first run and consistent operation counts across
- * repetitions, outputting the median runtime and collected SortStats.
+ * @brief Measures median runtime and SortStats over TIMING_REPS identical runs.
  */
 static void run_sort_algorithm(int n, ZDistribution dist, bool use_fast,
                                double *out_median_s, SortStats *out_stats) {
@@ -498,8 +437,7 @@ static void run_sort_algorithm(int n, ZDistribution dist, bool use_fast,
 }
 
 /**
- * @brief Runs both Insertion Sort and MergeSort on a given (n, dist) pair,
- * computing the resulting speedup and printing metrics to stdout and CSV.
+ * @brief Benchmarks Insertion Sort vs. Merge Sort for a given (n, dist) pair.
  */
 static void benchmark_sort_case(int n, ZDistribution dist, FILE *csv) {
   double t_ins = 0.0;

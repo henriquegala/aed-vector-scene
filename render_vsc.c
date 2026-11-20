@@ -4,14 +4,6 @@
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
- *
- * @details
- *
- * 1. Text-to-Raster Pipeline:
- *    Deserializes a scene from a `.vsc` text specification via
- *    `vector_scene_load_text`, rasterizes all primitives into a binary P6 PPM
- *    file via `vector_scene_render`, and guarantees full heap cleanup on both
- *    success and error paths.
  */
 
 /**

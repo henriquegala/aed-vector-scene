@@ -4,26 +4,6 @@
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
- *
- * @details
- *
- * 1. Opaque ADT & Dynamic Pointer Array:
- *    The concrete `struct _VectorScene` layout is hidden from `vector_scene.h`
- *    to enforce encapsulation. Scene primitives are stored in a contiguous,
- *    dynamically resized array of `Primitive *` pointers that doubles in
- *    capacity on overflow.
- *
- * 2. Lazy Z-Order Tracking (`is_sorted`):
- *    Maintains an `is_sorted` invariant indicating whether primitives are
- *    ordered by ascending `z_index`. Out-of-order insertions or `z_index`
- *    mutations invalidate the flag, allowing sorted picking to exit early
- *    while preserving correct tie-breaking on unsorted scenes.
- *
- * 3. Two-Phase Picking & Alpha-Blended Rasterization:
- *    Spatial picking scans top-to-bottom with optional AABB broad-phase
- *    culling prior to exact narrow-phase containment testing. Rasterization
- *    sorts a temporary copy when unsorted, clips each primitive's AABB to
- *    canvas bounds, and composites pixel centers using alpha blending.
  */
 
 /**
@@ -61,13 +41,7 @@ struct _VectorScene {
   bool is_sorted; /**< True if primitives are sorted by ascending z_index */
 };
 
-/**
- * @details
- *
- * INITIAL_SCENE_CAPACITY (8):
- * Initial power-of-two allocation for the primitive pointer array, avoiding
- * immediate heap reallocations for small scenes while keeping overhead low.
- */
+// Initial capacity for the scene's primitive pointer array
 #define INITIAL_SCENE_CAPACITY 8
 
 // ============================================================================
@@ -219,8 +193,7 @@ int vector_scene_add_primitive(VectorScene *scene, Primitive *p) {
     return -1;
   }
 
-  // Assign to temp first so that if realloc fails (returns NULL), the
-  // original primitives pointer is preserved, preventing a memory leak.
+  // Keep original pointer intact if realloc fails
   if (scene->count == scene->capacity) {
     size_t temp_size = scene->capacity * 2;
     Primitive **temp =
@@ -273,7 +246,7 @@ bool vector_scene_remove_primitive(VectorScene *scene, int id) {
       scene->count--;
       primitive_destroy(scene->primitives[i]);
 
-      // Shift trailing elements left to keep relative draw/z-order intact.
+      // Shift remaining pointers left to preserve draw/z-order
       for (size_t j = i; j < scene->count; j++) {
         scene->primitives[j] = scene->primitives[j + 1];
       }
@@ -287,6 +260,7 @@ bool vector_scene_remove_primitive(VectorScene *scene, int id) {
 
   return false;
 }
+
 // ============================================================================
 // MANIPULATION AND TRANSFORMATIONS
 // ============================================================================
@@ -563,8 +537,7 @@ bool vector_scene_render(const VectorScene *scene,
   Primitive **render_list = scene->primitives;
   Primitive **sorted_copy = NULL;
 
-  // Sort a temporary shallow copy when unsorted to keep const scene intact
-  // while preserving painter's algorithm draw order.
+  // Sort a temporary copy when unsorted so the const scene stays unmodified
   if (!scene->is_sorted && scene->count >= 2) {
     sorted_copy = malloc(scene->count * sizeof(Primitive *));
     Primitive **temp_arr = malloc(scene->count * sizeof(Primitive *));

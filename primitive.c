@@ -4,26 +4,6 @@
  *
  * Algoritmos e Estruturas de Dados 2026/2027
  * Departamento de Electrónica, Telecomunicações e Informática - UA
- *
- * @details
- *
- * 1. Tagged Union (Discriminated Union):
- *    All primitive shapes share the same memory layout via a union, as a single
- *    instance cannot simultaneously represent multiple geometry types.
- *    An explicit `type` tag (enum) discriminates which union member is active
- *    at runtime.
- *
- * 2. Dynamic Memory Allocation (Polygon-only):
- *    Since polygons support a variable number of vertices, they are the only
- *    shape requiring heap allocation for vertex data.
- *    Consequently, `primitive_destroy` only executes explicit heap
- *    deallocation for polygon types.
- *
- * 3. Lazy Evaluation (AABB Caching):
- *    Modifying a primitive invalidates its cached bounding box by setting
- *    `is_aabb_dirty = true`. Computation of the exact AABB is deferred until
- *    an explicit read operation occurs, avoiding redundant spatial calculations
- *    during frequent shape mutations.
  */
 
 /**
@@ -42,32 +22,11 @@
 
 #include "primitive_internal.h"
 
-/**
- *  @details
- *
- * SEGMENT_TOLERANCE (2.0):
- * Expands zero-thickness line segments into a 4px total thickness hit-box
- * (+/- 2.0px offset).
- *
- * Used across spatial query functions to:
- * 1. Allow reliable visual selection (picking) without requiring sub-pixel
- * accuracy.
- * 2. Define thick rasterized line borders during PPM image rendering via
- * contains_point testing.
- *
- * MUST remain identical between Broad-phase (AABB) and Narrow-phase
- * (contains_point) to prevent false negatives during selection queries.
- */
-
+// Half-width tolerance (px) for segment hit-testing and rasterization;
+// must match between AABB bounds and narrow-phase containment.
 #define SEGMENT_TOLERANCE 2.0
 
-/**
- * @details
- *
- * INITIAL_POLYGON_CAPACITY (4):
- * A small power-of-two starting capacity that covers basic polygons (triangles,
- * quadrilaterals) without requiring immediate heap reallocation.
- */
+// Initial vertex array capacity for newly populated polygons
 #define INITIAL_POLYGON_CAPACITY 4
 
 // ============================================================================
@@ -170,8 +129,7 @@ static Primitive *primitive_allocate_common(int id, PrimitiveType type,
 }
 
 /**
- * @brief Returns true if alpha is within the inclusive range [0.0, 1.0],
- * ensuring that NaN values evaluate to false and are safely rejected.
+ * @brief Checks if alpha is in [0.0, 1.0] (returns false for NaN).
  */
 static bool is_valid_alpha(double alpha) {
   return (alpha >= 0.0 && alpha <= 1.0);
@@ -369,9 +327,7 @@ bool polygon_add_vertex(Primitive *p, Point pt) {
       new_capacity = 2 * p->geom.polygon.capacity;
     }
 
-    // Assign to temp first so that if realloc fails (returns NULL), the
-    // original vertices pointer is preserved, preventing a memory leak.
-
+    // Keep original pointer intact if realloc fails
     Point *temp =
         realloc(p->geom.polygon.vertices, new_capacity * sizeof(Point));
 
@@ -457,6 +413,7 @@ void primitive_update_aabb(Primitive *p) {
 
   case PRIM_POLYGON:
     if (p->geom.polygon.num_vertices == 0) {
+      // Inverted bounds ensure empty polygons fail AABB containment checks
       p->aabb.min.x = 0.0;
       p->aabb.min.y = 0.0;
       p->aabb.max.x = -1.0;
@@ -522,11 +479,8 @@ void primitive_translate(Primitive *p, double dx, double dy) {
   p->is_aabb_dirty = true;
 }
 
-/**
- * @brief Scales a primitive by a positive factor. Scaling behavior depends on
- * geometry: Circle scales around center, Rectangle scales relative to fixed
- * top_left corner, Segment scales around midpoint, and Polygon scales around
- * its AABB centroid.
+/* @brief geometry relative to center (circle), top_left (rect), midpoint
+ * (segment), or AABB center (polygon).
  */
 void primitive_scale(Primitive *p, double factor) {
   if (p == NULL || !(factor > 0.0)) {
