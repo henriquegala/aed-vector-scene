@@ -1,1 +1,47 @@
+# Compiled objects and binaries
 *.o
+*.d
+*.a
+*.so
+*.out
+*.exe
+unit_tests
+demo_app
+bench
+render_vsc
+
+# Generated raster images, temporary scenes, and CSV benchmark outputs
+*.ppm
+created_scene.vsc
+modified_scene.vsc
+test_*.vsc
+picking_results.csv
+sorting_results.csv
+
+# Valgrind and debug artifacts
+vgcore.*
+callgrind.out.*
+massif.out.*
+core
+*.valgrind.log
+
+# LaTeX build artifacts
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.synctex.gz
+*.toc
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+
+# IDEs and OS files
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
