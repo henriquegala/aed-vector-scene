@@ -111,7 +111,7 @@ gcc -Wall -Wextra -Wpedantic -std=c17 -O2 render_vsc.c primitive.c vector_scene.
 ## Artistic Composition
 
 <p align="center">
-  <img src="assets/art_group_131898_132163.ppm" alt="Artistic Composition - Nocturnal Pikachu" width="480"/>
+  <img src="assets/art_group_131898_132163.png" alt="Artistic Composition - Nocturnal Pikachu" width="480"/>
 </p>
 
 Original `600x500` vector scene defined in [`scenes/art_group_131898_132163.vsc`](scenes/art_group_131898_132163.vsc) using **39 primitives** (`17 CIRC`, `1 RECT`, `13 POLY` with 3 to 7 vertices, `8 SEG`), depth layers from `z = 1` to `z = 25`, and multi-layer *Alpha Blending* ($\alpha \in [0.20, 0.95]$).
