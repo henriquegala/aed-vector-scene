@@ -212,7 +212,8 @@ static Point *generate_clicks(int m, int width, int height) {
 // ============================================================================
 
 /**
- * @brief Validates picking equivalence, collects PickStats, and times both modes.
+ * @brief Validates picking equivalence, collects PickStats, and times both
+ * modes.
  */
 static void benchmark_case(int n, int m, bool dense, FILE *csv) {
   srand((unsigned int)(BENCH_SEED + n + (dense ? 1000000 : 0)));
@@ -348,7 +349,8 @@ static const char *dist_name(ZDistribution dist) {
 }
 
 /**
- * @brief Populates a scene with n circles under the requested z_index distribution.
+ * @brief Populates a scene with n circles under the requested z_index
+ * distribution.
  */
 static VectorScene *generate_sort_scene(int n, ZDistribution dist) {
   Color bg = {255, 255, 255};
